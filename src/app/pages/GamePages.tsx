@@ -3,15 +3,21 @@ import { Escape } from 'app/modules/Game/templates/Escape'
 import { FindColor } from 'app/modules/Game/templates/FindColor'
 import { Game2048 } from 'app/modules/Game/templates/Game2048'
 import { Space } from 'app/modules/Game/templates/Space'
+import { Game } from 'app/modules/Layout/templates/Game'
 import React from 'react'
-import { Route, Switch } from 'react-router-dom'
+import { Route, Routes } from 'react-router-dom'
+
+import { MainPage } from './MainPage'
 
 export const GamePage: React.FC = () => (
-    <Switch>
-        <Route exact path={['/game/find_color']} component={FindColor} />
-        <Route exact path={['/game/2048']} component={Game2048} />
-        <Route exact path={['/game/do_white']} component={DoWhite} />
-        <Route exact path={['/game/space']} component={Space} />
-        <Route exact path={['/game/escape']} component={Escape} />
-    </Switch>
+    <Game>
+        <Routes>
+            <Route path={'/find_color'} element={<FindColor />} />
+            <Route path={'/2048'} element={<Game2048 />} />
+            <Route path={'/do_white'} element={<DoWhite />} />
+            <Route path={'/space'} element={<Space />} />
+            <Route path={'/escape'} element={<Escape />} />
+            <Route path={'/*'} element={<MainPage />} />
+        </Routes>
+    </Game>
 )

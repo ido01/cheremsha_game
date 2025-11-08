@@ -11,7 +11,6 @@ import {
     Typography,
 } from '@mui/material'
 import React, { useState } from 'react'
-import { useHistory } from 'react-router-dom'
 import { EGameState } from 'types/IGame'
 
 interface MenuProps {
@@ -20,8 +19,6 @@ interface MenuProps {
 }
 
 export const Menu: React.FC<MenuProps> = ({ loading, onChangeState }) => {
-    const history = useHistory()
-
     const [activeStep, setActiveStep] = useState(0)
     const [openHelp, setOpenHelp] = useState<boolean>(false)
 
@@ -77,7 +74,13 @@ export const Menu: React.FC<MenuProps> = ({ loading, onChangeState }) => {
                 <Button fullWidth color="primary" variant="contained" size="large" onClick={handleRules}>
                     Правила игры
                 </Button>
-                <Button fullWidth color="error" variant="contained" size="large" onClick={() => history.push('/game')}>
+                <Button
+                    fullWidth
+                    color="error"
+                    variant="contained"
+                    size="large"
+                    onClick={() => (location.href = '/games')}
+                >
                     Выйти с игры
                 </Button>
             </Box>
