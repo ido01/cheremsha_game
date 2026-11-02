@@ -1,8 +1,9 @@
 import { profileActions } from 'app/modules/Profile/slice'
 import { selectProfile } from 'app/modules/Profile/slice/selectors'
+import { rolesActions } from 'app/modules/Role'
 import React, { useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { EAuthStatus } from 'types'
 import { EQuizState } from 'types/IQuizState'
 
@@ -14,7 +15,6 @@ interface AuthProps {
 
 export const Auth: React.FC<AuthProps> = ({ children }) => {
     const dispatch = useDispatch()
-    const history = useNavigate()
     const { pathname: url } = useLocation()
 
     const authStatus = useSelector(selectAuthStatus)
@@ -46,6 +46,10 @@ export const Auth: React.FC<AuthProps> = ({ children }) => {
             }
         }
     }, [profile])
+
+    useEffect(() => {
+        dispatch(rolesActions.loadRoles())
+    }, [])
 
     return <React.Fragment>{children}</React.Fragment>
 }

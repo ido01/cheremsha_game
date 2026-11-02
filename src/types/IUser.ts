@@ -80,6 +80,9 @@ export interface IUser {
     state?: IQuizState
     quiz?: IQuizState
     achieve?: IAchieve
+    access: string[]
+    hands?: string[]
+    contract?: string
 }
 
 export interface ITinyUser {

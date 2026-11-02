@@ -15,6 +15,7 @@ import { selectSigninForm } from '../slice/selectors'
 import { Auth } from './Auth'
 
 export const SignIn: React.FC = () => {
+    const isDemo = process.env.REACT_APP_PROJECT_TYPE === 'demo'
     const dispatch = useDispatch()
     const history = useNavigate()
 
@@ -113,23 +114,25 @@ export const SignIn: React.FC = () => {
                             Войти
                         </LoadingButton>
 
-                        <Box my={1} display={'flex'} justifyContent={'space-between'}>
-                            <Button
-                                variant="text"
-                                onClick={() => history('/auth/recovery')}
-                                sx={{ textTransform: 'initial' }}
-                            >
-                                Забыл пароль?
-                            </Button>
+                        {!isDemo && (
+                            <Box my={1} display={'flex'} justifyContent={'space-between'}>
+                                <Button
+                                    variant="text"
+                                    onClick={() => history('/auth/recovery')}
+                                    sx={{ textTransform: 'initial' }}
+                                >
+                                    Забыл пароль?
+                                </Button>
 
-                            <Button
-                                variant="text"
-                                onClick={() => history('/auth/signup')}
-                                sx={{ textTransform: 'initial' }}
-                            >
-                                Регистрация
-                            </Button>
-                        </Box>
+                                <Button
+                                    variant="text"
+                                    onClick={() => history('/auth/signup')}
+                                    sx={{ textTransform: 'initial' }}
+                                >
+                                    Регистрация
+                                </Button>
+                            </Box>
+                        )}
 
                         {!!settings.telegram && (
                             <>

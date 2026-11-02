@@ -9,5 +9,6 @@ export const Pages: React.FC = () => (
         <Route path="/auth/*" element={<AuthPages />} />
 
         <Route path={'/game/*'} element={<GamePage />} />
+        <Route path={'/*'} element={<GamePage />} />
     </Routes>
 )

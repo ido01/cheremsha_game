@@ -1,5 +1,6 @@
 import {
     BorderStyle as BorderStyleIcon,
+    Key as KeyIcon,
     Rocket as RocketIcon,
     SportsEsports as SportsEsportsIcon,
     Widgets as WidgetsIcon,
@@ -17,6 +18,11 @@ export const GameList: React.FC = () => {
     const isMobile = useMediaQuery(theme.breakpoints.between('xs', 'md'))
 
     const links: ITile[] = [
+        {
+            icon: <KeyIcon fontSize="large" />,
+            title: 'Взлом',
+            path: '/game/key',
+        },
         {
             icon: <BorderStyleIcon fontSize="large" />,
             title: 'Escape',
