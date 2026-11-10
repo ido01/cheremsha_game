@@ -152,8 +152,8 @@ function drawScene(canvas: HTMLCanvasElement, distanceKm: number, animationTime:
     context.textAlign = 'center'
     context.fillText('Земля', centerX, earthY + earthRadius + 24)
     context.fillStyle = 'rgba(206, 220, 255, 0.7)'
-    context.font = '12px sans-serif'
-    context.fillText(`${ROUTE_DISTANCE_KM.toLocaleString('ru-RU')} км вверх`, centerX, 20)
+    // context.font = '12px sans-serif'
+    // context.fillText(`${ROUTE_DISTANCE_KM.toLocaleString('ru-RU')} км вверх`, centerX, 20)
 
     DESTINATIONS.forEach((stop, index) => {
         const y = Math.max(48, height - 96) - (stop.distanceKm - distanceKm) * pixelsPerKm
@@ -294,7 +294,11 @@ export const Moon: React.FC = () => {
                 setCoins(state.coins)
                 lastUpdateRef.current = performance.now()
                 runningRef.current = state.started
-                setWelcome(response)
+                if (!state.started || response.backgroundDistanceKm > 0) {
+                    setWelcome(response)
+                } else {
+                    setWelcome(null)
+                }
                 setLoading(false)
             })
             .catch((loadError: unknown) => {
@@ -370,10 +374,6 @@ export const Moon: React.FC = () => {
     const remainingKm = ROUTE_DISTANCE_KM - distanceKm
     // Calculate from total distance so fractional kilometres and multiple
     // reward thresholds crossed in a single frame are never lost.
-    const earnedCoins = coins + purchases.spent
-    const incomeMultiplier = 1 + purchases.income
-    const kmUntilNextCoin = (KM_PER_COIN - (incomeDistanceRef.current % KM_PER_COIN)) / incomeMultiplier
-    const progress = (distanceKm / ROUTE_DISTANCE_KM) * 100
     const hoursRemaining = targetRemainingKm / (INITIAL_SPEED_KMH * (1 + purchases.engine))
     const daysRemaining = Math.floor(hoursRemaining / 24)
     const clockHours = Math.floor(hoursRemaining % 24)
@@ -452,6 +452,83 @@ export const Moon: React.FC = () => {
                         zIndex: 1,
                         top: 16,
                         left: 16,
+                        display: 'flex',
+                        gap: '8px',
+                        alignItems: 'center',
+                    }}
+                >
+                    <Box
+                        sx={{
+                            height: `${32}px`,
+                            width: `${32}px`,
+                            backgroundImage: 'url(./assets/moon/coin.png)',
+                            backgroundSize: 'cover',
+                        }}
+                    ></Box>
+                    <Box sx={{ color: 'rgb(231, 155, 73)', fontWeight: 'bold', fontSize: '24px' }}>
+                        {coins.toLocaleString('ru-RU')}
+                    </Box>
+                </Box>
+                <Box
+                    sx={{
+                        position: 'absolute',
+                        top: 16,
+                        left: 0,
+                        width: '100%',
+                        display: 'flex',
+                        justifyContent: 'center',
+                    }}
+                >
+                    <Box
+                        sx={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            borderTopLeftRadius: '50%',
+                            borderTopRightRadius: '50%',
+                            borderBottomLeftRadius: '8px',
+                            borderBottomRightRadius: '8px',
+                            p: '8px 16px',
+                            backgroundColor: '#BBDEFB20',
+                            color: '#BBDEFB',
+                        }}
+                    >
+                        <Box sx={{ fontSize: '32px', fontStyle: 'italic' }}>
+                            {Math.round(speedKmh).toLocaleString('ru-RU')}
+                        </Box>
+                        <Box sx={{ fontSize: '11px', lineHeight: '0px' }}>км/ч</Box>
+                    </Box>
+                </Box>
+                <Box
+                    sx={{
+                        position: 'absolute',
+                        top: 16,
+                        right: 16,
+                        bgcolor: 'rgba(3, 7, 22, 0.78)',
+                        color: 'white',
+                        borderRadius: 1,
+                        px: 1.5,
+                        py: 0.75,
+                    }}
+                >
+                    <Box
+                        sx={{
+                            display: 'flex',
+                            gap: 1,
+                            alignItems: 'center',
+                        }}
+                    >
+                        <Box sx={{ fontSize: '12px' }}>Пройдено: </Box>
+                        <Box>{Math.floor(distanceKm).toLocaleString('ru-RU')} /</Box>
+                        <Box sx={{ fontSize: '12px' }}>{Math.ceil(targetRemainingKm).toLocaleString('ru-RU')} км</Box>
+                    </Box>
+                </Box>
+                <Box
+                    sx={{
+                        position: 'absolute',
+                        zIndex: 1,
+                        top: 106,
+                        left: 16,
                         right: 16,
                         display: 'flex',
                         flexWrap: 'wrap',
@@ -461,29 +538,6 @@ export const Moon: React.FC = () => {
                         pointerEvents: 'none',
                     }}
                 >
-                    <Box sx={{ bgcolor: 'rgba(3, 7, 22, 0.78)', borderRadius: 1, px: 1.5, py: 0.75 }}>
-                        Пройдено: {Math.floor(distanceKm).toLocaleString('ru-RU')} км ({progress.toFixed(4)}%)
-                    </Box>
-                    <Box sx={{ bgcolor: 'rgba(3, 7, 22, 0.78)', borderRadius: 1, px: 1.5, py: 0.75 }}>
-                        Скорость: {Math.round(speedKmh).toLocaleString('ru-RU')} км/ч
-                    </Box>
-                    <Box sx={{ bgcolor: 'rgba(3, 7, 22, 0.78)', borderRadius: 1, px: 1.5, py: 0.75 }}>
-                        <Box sx={{ color: '#ffd54f', fontWeight: 'bold' }}>Монеты: {coins.toLocaleString('ru-RU')}</Box>
-                        <Box sx={{ fontSize: 12 }}>
-                            {remainingKm === 0
-                                ? `Полёт завершён · заработано ${earnedCoins.toLocaleString('ru-RU')} монет`
-                                : `До следующей монеты: ${(Math.ceil(kmUntilNextCoin * 10) / 10).toLocaleString(
-                                      'ru-RU'
-                                  )} км`}
-                        </Box>
-                        <Box sx={{ fontSize: 12, opacity: 0.7 }}>
-                            1 монета за каждые{' '}
-                            {(KM_PER_COIN / incomeMultiplier).toLocaleString('ru-RU', { maximumFractionDigits: 1 })} км
-                        </Box>
-                    </Box>
-                    <Box sx={{ bgcolor: 'rgba(3, 7, 22, 0.78)', borderRadius: 1, px: 1.5, py: 0.75 }}>
-                        Цель: {destination.name}. Осталось: {Math.ceil(targetRemainingKm).toLocaleString('ru-RU')} км
-                    </Box>
                     <Box sx={{ bgcolor: 'rgba(3, 7, 22, 0.78)', borderRadius: 1, px: 1.5, py: 0.75 }}>
                         До цели без дальнейших ускорений: {daysRemaining} дн. {clockHours} ч. {clockMinutes} мин.
                     </Box>
