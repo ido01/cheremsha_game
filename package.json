@@ -2,7 +2,7 @@
   "name": "chernika_game",
   "version": "0.1.1",
   "private": true,
-  "proxy": "https://api.chernikashop.net",
+  "proxy": "https://api.znaem.site",
   "homepage": "/game",
   "dependencies": {
     "@emotion/react": "^11.13.3",

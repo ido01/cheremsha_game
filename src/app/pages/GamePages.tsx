@@ -4,6 +4,7 @@ import { FindColor } from 'app/modules/Game/templates/FindColor'
 import { Game2048 } from 'app/modules/Game/templates/Game2048'
 import { GameList } from 'app/modules/Game/templates/GameList'
 import { Key } from 'app/modules/Game/templates/Key/Key'
+import { Moon } from 'app/modules/Game/templates/Moon'
 import { Space } from 'app/modules/Game/templates/Space'
 import { Game } from 'app/modules/Layout/templates/Game'
 import React from 'react'
@@ -20,6 +21,7 @@ export const GamePage: React.FC = () => (
             <Route path={'/space'} element={<Space />} />
             <Route path={'/escape'} element={<Escape />} />
             <Route path={'/key'} element={<Key />} />
+            <Route path={'/moon'} element={<Moon />} />
             <Route path={'/'} element={<GameList />} />
             <Route path={'/*'} element={<MainPage />} />
         </Routes>

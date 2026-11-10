@@ -1,0 +1,559 @@
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Typography } from '@mui/material'
+import React, { useEffect, useRef } from 'react'
+
+import { BOOST_DECAY_PER_SECOND, FlightResponse, moonApi } from './api'
+import { DESTINATIONS, getDestination } from './destinations'
+import {
+    INITIAL_PURCHASES,
+    INITIAL_SPEED_KMH,
+    KM_PER_COIN,
+    ROUTE_DISTANCE_KM,
+    SCROLL_SPEED_GAIN,
+    Upgrade,
+    UPGRADE_KINDS,
+    upgradePrice,
+} from './economy'
+
+const VISUAL_SCALE = 120
+const BOOST_SPEED_KMH = 900000
+
+const earthImage = new Image()
+earthImage.src = `${process.env.PUBLIC_URL}/assets/space/earth.png`
+const destinationImages = DESTINATIONS.map((stop) => {
+    if (!stop.image) return null
+    const image = new Image()
+    image.src = `${process.env.PUBLIC_URL}/assets/space/${stop.image}`
+    return image
+})
+
+function drawPlanet(
+    context: CanvasRenderingContext2D,
+    image: HTMLImageElement,
+    x: number,
+    y: number,
+    radius: number,
+    angle: number
+) {
+    if (!image.complete || !image.naturalWidth) return
+    const scale = (radius * 2) / Math.max(image.naturalWidth, image.naturalHeight)
+    const width = image.naturalWidth * scale
+    const height = image.naturalHeight * scale
+    context.save()
+    context.translate(x, y)
+    context.rotate(angle)
+    context.drawImage(image, -width / 2, -height / 2, width, height)
+    context.restore()
+}
+
+function mixColor(from: [number, number, number], to: [number, number, number], amount: number) {
+    const red = Math.round(from[0] + (to[0] - from[0]) * amount)
+    const green = Math.round(from[1] + (to[1] - from[1]) * amount)
+    const blue = Math.round(from[2] + (to[2] - from[2]) * amount)
+    return `rgb(${red}, ${green}, ${blue})`
+}
+
+function drawScene(canvas: HTMLCanvasElement, distanceKm: number, animationTime: number) {
+    const context = canvas.getContext('2d')
+    if (!context) return
+
+    const pixelRatio = window.devicePixelRatio || 1
+    const width = canvas.clientWidth
+    const height = canvas.clientHeight
+    canvas.width = width * pixelRatio
+    canvas.height = height * pixelRatio
+    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
+
+    const gradientShift = (Math.sin(animationTime / 2_500) + 1) / 2
+    const gradient = context.createLinearGradient(0, 0, width, height)
+    gradient.addColorStop(0, mixColor([3, 7, 22], [5, 9, 29], gradientShift))
+    gradient.addColorStop(0.55, mixColor([11, 21, 51], [16, 28, 66], gradientShift))
+    gradient.addColorStop(1, mixColor([16, 29, 62], [21, 40, 89], gradientShift))
+    context.fillStyle = gradient
+    context.fillRect(0, 0, width, height)
+
+    const random = (seed: number) => Math.abs(Math.sin(seed * 12.9898) * 43_758.5453) % 1
+    for (let index = 0; index < Math.floor((width * height) / 5_000); index += 1) {
+        const x = random(index + 1) * width
+        const starSpeed = 0.3 + random(index + 5) * 1.2
+        const starOffset = (distanceKm / INITIAL_SPEED_KMH) * 3600 * 62.5
+        const y = (random(index + 2) * height + starOffset * starSpeed) % height
+        const radius = random(index + 3) * 1.4 + 0.3
+        context.fillStyle = `rgba(255, 255, 255, ${random(index + 4) * 0.65 + 0.2})`
+        context.beginPath()
+        context.arc(x, y, radius, 0, Math.PI * 2)
+        context.fill()
+    }
+
+    const pixelsPerKm = (height * 0.85 * VISUAL_SCALE) / 384_400
+    const sceneOffset = distanceKm * pixelsPerKm
+    const earthY = height - 70 + sceneOffset
+    const earthRadius = Math.min(height * 0.22, 92)
+    const centerX = width / 2
+
+    context.strokeStyle = 'rgba(159, 190, 255, 0.4)'
+    context.setLineDash([6, 8])
+    context.lineWidth = 2
+    context.beginPath()
+    context.moveTo(centerX, earthY - earthRadius)
+    context.lineTo(centerX, 0)
+    context.stroke()
+    context.setLineDash([])
+
+    drawPlanet(context, earthImage, centerX, earthY, earthRadius, animationTime / 120_000)
+
+    const rocketX = centerX
+    // The rocket is fixed in the viewport; the world moves behind it.
+    const rocketY = height - 96
+    const visibleRocketY = Math.max(48, rocketY)
+    context.save()
+    context.translate(rocketX, visibleRocketY)
+    const points = [
+        [0, -18],
+        [-18, 18],
+        [0, 9],
+        [18, 18],
+    ]
+    context.strokeStyle = '#03a9f4'
+    context.fillStyle = 'rgba(3, 168, 244, 0.1)'
+    context.lineWidth = 1
+    context.beginPath()
+    points.forEach(([x, y], index) => {
+        if (index === 0) context.moveTo(x, y)
+        else context.lineTo(x, y)
+    })
+    context.closePath()
+    context.fill()
+    context.stroke()
+    context.fillStyle = '#03a9f4'
+    points.forEach(([x, y]) => {
+        context.beginPath()
+        context.arc(x, y, 2, 0, Math.PI * 2)
+        context.fill()
+    })
+
+    const fireOpacity = (Math.sin(animationTime / 150) + 1) / 2
+    context.lineWidth = 3
+    context.strokeStyle = `rgba(255, 87, 34, ${fireOpacity})`
+    context.beginPath()
+    context.moveTo(-15, 26)
+    context.lineTo(0, 17)
+    context.lineTo(15, 26)
+    context.stroke()
+    context.strokeStyle = `rgba(255, 153, 0, ${fireOpacity})`
+    context.beginPath()
+    context.moveTo(-13, 28)
+    context.lineTo(0, 20)
+    context.lineTo(13, 28)
+    context.stroke()
+    context.restore()
+
+    context.fillStyle = 'rgba(255, 255, 255, 0.85)'
+    context.font = '14px sans-serif'
+    context.textAlign = 'center'
+    context.fillText('Земля', centerX, earthY + earthRadius + 24)
+    context.fillStyle = 'rgba(206, 220, 255, 0.7)'
+    context.font = '12px sans-serif'
+    context.fillText(`${ROUTE_DISTANCE_KM.toLocaleString('ru-RU')} км вверх`, centerX, 20)
+
+    DESTINATIONS.forEach((stop, index) => {
+        const y = Math.max(48, height - 96) - (stop.distanceKm - distanceKm) * pixelsPerKm
+        if (y < -90 || y > height + 90) return
+        const image = destinationImages[index]
+        if (image) {
+            drawPlanet(context, image, centerX, y, 34, animationTime / 180_000)
+        } else {
+            const glow = context.createRadialGradient(centerX, y, 0, centerX, y, 60)
+            glow.addColorStop(0, '#fff9c4')
+            glow.addColorStop(0.65, '#ffb300')
+            glow.addColorStop(1, 'rgba(255, 152, 0, 0)')
+            context.fillStyle = glow
+            context.beginPath()
+            context.arc(centerX, y, 60, 0, Math.PI * 2)
+            context.fill()
+        }
+        context.fillStyle = 'rgba(255, 255, 255, 0.85)'
+        context.fillText(stop.name, centerX, y + 54)
+    })
+}
+
+/** Initial shell for the Moon game. Game mechanics can be added here. */
+export const Moon: React.FC = () => {
+    const [welcome, setWelcome] = React.useState<FlightResponse | null>(null)
+    const [loading, setLoading] = React.useState(true)
+    const [error, setError] = React.useState('')
+    const runningRef = useRef(false)
+    const canvasRef = useRef<HTMLCanvasElement>(null)
+    const [distanceKm, setDistanceKm] = React.useState(0)
+    const [speedKmh, setSpeedKmh] = React.useState(INITIAL_SPEED_KMH)
+    const [shopOpen, setShopOpen] = React.useState(false)
+    const [coins, setCoins] = React.useState(0)
+    const coinsRef = useRef(0)
+    const [purchases, setPurchases] = React.useState({ ...INITIAL_PURCHASES })
+    const purchasesRef = useRef(purchases)
+    const incomeDistanceRef = useRef(0)
+    const distanceRef = useRef(0)
+    const speedRef = useRef(INITIAL_SPEED_KMH)
+    const lastUpdateRef = useRef<number | null>(null)
+    const boostSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+    const boostActiveRef = useRef(false)
+    const arrivalSavedRef = useRef(false)
+
+    const advanceFlight = (time: number) => {
+        const seconds = Math.max(0, (time - (lastUpdateRef.current ?? time)) / 1000)
+        lastUpdateRef.current = time
+        if (!runningRef.current) return
+        if (distanceRef.current >= ROUTE_DISTANCE_KM) {
+            speedRef.current = 0
+            return
+        }
+        const baseSpeed = INITIAL_SPEED_KMH * (1 + purchasesRef.current.engine)
+        const extraSpeed = speedRef.current - baseSpeed
+        const decay = Math.exp(-BOOST_DECAY_PER_SECOND * seconds)
+        const previousDistance = distanceRef.current
+        distanceRef.current = Math.min(
+            ROUTE_DISTANCE_KM,
+            distanceRef.current + (baseSpeed * seconds + (extraSpeed * (1 - decay)) / BOOST_DECAY_PER_SECOND) / 3600
+        )
+        incomeDistanceRef.current += (distanceRef.current - previousDistance) * (1 + purchasesRef.current.income)
+        speedRef.current = distanceRef.current >= ROUTE_DISTANCE_KM ? 0 : baseSpeed + extraSpeed * decay
+    }
+
+    const activateBoost = (scrollPixels = 100) => {
+        advanceFlight(performance.now())
+        if (!runningRef.current || distanceRef.current >= ROUTE_DISTANCE_KM) return
+        speedRef.current = Math.min(
+            BOOST_SPEED_KMH,
+            speedRef.current + scrollPixels * SCROLL_SPEED_GAIN * (1 + purchasesRef.current.scroll)
+        )
+        boostActiveRef.current = true
+        if (boostSaveTimerRef.current !== null) clearTimeout(boostSaveTimerRef.current)
+        boostSaveTimerRef.current = setTimeout(() => {
+            boostSaveTimerRef.current = null
+            persist()
+        }, 250)
+    }
+
+    const buyUpgrade = (kind: Upgrade) => {
+        advanceFlight(performance.now())
+        if (!runningRef.current) return
+        const current = purchasesRef.current
+        const price = upgradePrice(current[kind])
+        if (distanceRef.current >= ROUTE_DISTANCE_KM) return
+        const next = { ...current, [kind]: current[kind] + 1, spent: current.spent + price }
+        purchasesRef.current = next
+        setPurchases(next)
+        persist()
+    }
+
+    const persist = () => {
+        if (!runningRef.current) return
+        advanceFlight(performance.now())
+        void moonApi
+            .save({
+                distanceKm: distanceRef.current,
+                incomeDistance: incomeDistanceRef.current,
+                speedKmh: speedRef.current,
+                purchases: { ...purchasesRef.current },
+                coins: coinsRef.current,
+                totalEarnedCoins: coinsRef.current + purchasesRef.current.spent,
+                spentCoins: purchasesRef.current.spent,
+                started: true,
+                savedAt: Date.now(),
+            })
+            .then(({ state }) => {
+                coinsRef.current = state.coins
+                setCoins(state.coins)
+                purchasesRef.current = state.purchases
+                setPurchases(state.purchases)
+            })
+            .catch(() => {
+                runningRef.current = false
+                setError(
+                    'Не удалось сохранить полёт в API. Перезагрузите игру для восстановления серверного состояния.'
+                )
+            })
+    }
+
+    useEffect(() => {
+        let cancelled = false
+        void moonApi
+            .load()
+            .then((response) => {
+                if (cancelled) return
+                const state = response.state
+                distanceRef.current = state.distanceKm
+                incomeDistanceRef.current = state.incomeDistance
+                speedRef.current = state.speedKmh
+                boostActiveRef.current = state.speedKmh > INITIAL_SPEED_KMH * (1 + state.purchases.engine)
+                arrivalSavedRef.current = state.distanceKm >= ROUTE_DISTANCE_KM
+                purchasesRef.current = state.purchases
+                setDistanceKm(state.distanceKm)
+                setSpeedKmh(state.speedKmh)
+                setPurchases(state.purchases)
+                coinsRef.current = state.coins
+                setCoins(state.coins)
+                lastUpdateRef.current = performance.now()
+                runningRef.current = state.started
+                setWelcome(response)
+                setLoading(false)
+            })
+            .catch((loadError: unknown) => {
+                if (!cancelled) {
+                    setLoading(false)
+                    setError(loadError instanceof Error ? loadError.message : 'Не удалось загрузить полёт из API.')
+                }
+            })
+        const interval = window.setInterval(persist, 2000)
+        const onHide = () => {
+            if (document.hidden) persist()
+        }
+        window.addEventListener('pagehide', persist)
+        document.addEventListener('visibilitychange', onHide)
+        return () => {
+            cancelled = true
+            persist()
+            runningRef.current = false
+            window.clearInterval(interval)
+            window.removeEventListener('pagehide', persist)
+            document.removeEventListener('visibilitychange', onHide)
+        }
+    }, [])
+
+    useEffect(() => {
+        const canvas = canvasRef.current
+        if (!canvas) return
+        let animationFrame = 0
+        lastUpdateRef.current = performance.now()
+
+        const render = (time: number) => {
+            advanceFlight(time)
+            const arrived = distanceRef.current >= ROUTE_DISTANCE_KM
+            const baseSpeed = INITIAL_SPEED_KMH * (1 + purchasesRef.current.engine)
+            // Exponential decay never reaches zero exactly; finish the boost
+            // once its remaining contribution is below 0.1 km/h.
+            const boostEnded = boostActiveRef.current && (arrived || speedRef.current - baseSpeed < 0.1)
+            if (boostEnded) {
+                boostActiveRef.current = false
+                speedRef.current = arrived ? 0 : baseSpeed
+            }
+            if (boostEnded || (arrived && !arrivalSavedRef.current)) {
+                arrivalSavedRef.current = arrived
+                if (boostSaveTimerRef.current !== null) {
+                    clearTimeout(boostSaveTimerRef.current)
+                    boostSaveTimerRef.current = null
+                }
+                persist()
+            }
+            setSpeedKmh(speedRef.current)
+            setDistanceKm(distanceRef.current)
+            drawScene(canvas, distanceRef.current, time)
+            animationFrame = requestAnimationFrame(render)
+        }
+
+        const handleWheel = (event: WheelEvent) => {
+            if (event.ctrlKey || event.deltaY === 0) return
+            event.preventDefault()
+            const unitPixels = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientHeight : 1
+            activateBoost(Math.abs(event.deltaY) * unitPixels)
+        }
+        animationFrame = requestAnimationFrame(render)
+        canvas.addEventListener('wheel', handleWheel, { passive: false })
+        return () => {
+            cancelAnimationFrame(animationFrame)
+            if (boostSaveTimerRef.current !== null) clearTimeout(boostSaveTimerRef.current)
+            canvas.removeEventListener('wheel', handleWheel)
+        }
+    }, [])
+
+    const destination = getDestination(distanceKm)
+    const targetRemainingKm = Math.max(0, destination.distanceKm - distanceKm)
+    const remainingKm = ROUTE_DISTANCE_KM - distanceKm
+    // Calculate from total distance so fractional kilometres and multiple
+    // reward thresholds crossed in a single frame are never lost.
+    const earnedCoins = coins + purchases.spent
+    const incomeMultiplier = 1 + purchases.income
+    const kmUntilNextCoin = (KM_PER_COIN - (incomeDistanceRef.current % KM_PER_COIN)) / incomeMultiplier
+    const progress = (distanceKm / ROUTE_DISTANCE_KM) * 100
+    const hoursRemaining = targetRemainingKm / (INITIAL_SPEED_KMH * (1 + purchases.engine))
+    const daysRemaining = Math.floor(hoursRemaining / 24)
+    const clockHours = Math.floor(hoursRemaining % 24)
+    const clockMinutes = Math.floor((hoursRemaining % 1) * 60)
+
+    return (
+        <Box
+            sx={{
+                width: '100%',
+                height: '100dvh',
+                flex: '1 1 auto',
+                minHeight: 0,
+                display: 'flex',
+                alignItems: 'stretch',
+                justifyContent: 'stretch',
+                boxSizing: 'border-box',
+                overflow: 'hidden',
+            }}
+        >
+            <Dialog open={loading || welcome !== null || Boolean(error)}>
+                <DialogTitle>
+                    {loading
+                        ? 'Загрузка полёта…'
+                        : welcome?.state.started
+                        ? 'С возвращением!'
+                        : 'Путешествие по Солнечной системе'}
+                </DialogTitle>
+                <DialogContent>
+                    {error ? (
+                        <Typography color="error">{error}</Typography>
+                    ) : (
+                        welcome && (
+                            <Typography>
+                                {welcome.state.started
+                                    ? `За время отсутствия ракета пролетела ${welcome.backgroundDistanceKm.toLocaleString(
+                                          'ru-RU',
+                                          { maximumFractionDigits: 2 }
+                                      )} км. Монеты за этот путь уже начислены.`
+                                    : 'Первая цель — Луна, затем планеты и Солнце. Начальная скорость — 300 км/ч. Ускоряйтесь скроллом, зарабатывайте монеты и улучшайте ракету. После старта полёт продолжается даже когда вы закрываете игру.'}
+                            </Typography>
+                        )
+                    )}
+                </DialogContent>
+                <DialogActions>
+                    {welcome && !error && (
+                        <Button
+                            onClick={() => {
+                                if (!runningRef.current) {
+                                    lastUpdateRef.current = performance.now()
+                                    runningRef.current = true
+                                }
+                                persist()
+                                setWelcome(null)
+                            }}
+                        >
+                            {welcome.state.started ? 'Продолжить' : 'Старт'}
+                        </Button>
+                    )}
+                    {error && <Button onClick={() => window.location.reload()}>Повторить загрузку</Button>}
+                </DialogActions>
+            </Dialog>
+            <Paper
+                sx={{
+                    width: '100%',
+                    height: '100%',
+                    flex: 1,
+                    minHeight: 0,
+                    boxSizing: 'border-box',
+                    overflow: 'hidden',
+                    position: 'relative',
+                }}
+            >
+                <Box
+                    sx={{
+                        position: 'absolute',
+                        zIndex: 1,
+                        top: 16,
+                        left: 16,
+                        right: 16,
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: 1,
+                        justifyContent: 'space-between',
+                        color: 'white',
+                        pointerEvents: 'none',
+                    }}
+                >
+                    <Box sx={{ bgcolor: 'rgba(3, 7, 22, 0.78)', borderRadius: 1, px: 1.5, py: 0.75 }}>
+                        Пройдено: {Math.floor(distanceKm).toLocaleString('ru-RU')} км ({progress.toFixed(4)}%)
+                    </Box>
+                    <Box sx={{ bgcolor: 'rgba(3, 7, 22, 0.78)', borderRadius: 1, px: 1.5, py: 0.75 }}>
+                        Скорость: {Math.round(speedKmh).toLocaleString('ru-RU')} км/ч
+                    </Box>
+                    <Box sx={{ bgcolor: 'rgba(3, 7, 22, 0.78)', borderRadius: 1, px: 1.5, py: 0.75 }}>
+                        <Box sx={{ color: '#ffd54f', fontWeight: 'bold' }}>Монеты: {coins.toLocaleString('ru-RU')}</Box>
+                        <Box sx={{ fontSize: 12 }}>
+                            {remainingKm === 0
+                                ? `Полёт завершён · заработано ${earnedCoins.toLocaleString('ru-RU')} монет`
+                                : `До следующей монеты: ${(Math.ceil(kmUntilNextCoin * 10) / 10).toLocaleString(
+                                      'ru-RU'
+                                  )} км`}
+                        </Box>
+                        <Box sx={{ fontSize: 12, opacity: 0.7 }}>
+                            1 монета за каждые{' '}
+                            {(KM_PER_COIN / incomeMultiplier).toLocaleString('ru-RU', { maximumFractionDigits: 1 })} км
+                        </Box>
+                    </Box>
+                    <Box sx={{ bgcolor: 'rgba(3, 7, 22, 0.78)', borderRadius: 1, px: 1.5, py: 0.75 }}>
+                        Цель: {destination.name}. Осталось: {Math.ceil(targetRemainingKm).toLocaleString('ru-RU')} км
+                    </Box>
+                    <Box sx={{ bgcolor: 'rgba(3, 7, 22, 0.78)', borderRadius: 1, px: 1.5, py: 0.75 }}>
+                        До цели без дальнейших ускорений: {daysRemaining} дн. {clockHours} ч. {clockMinutes} мин.
+                    </Box>
+                </Box>
+                <Button
+                    variant="contained"
+                    onClick={() => activateBoost()}
+                    disabled={remainingKm === 0}
+                    sx={{ position: 'absolute', zIndex: 2, bottom: 16, left: 16 }}
+                >
+                    Ускорить · скролл или нажатие
+                </Button>
+                <Button
+                    variant="contained"
+                    onClick={() => setShopOpen(true)}
+                    sx={{ position: 'absolute', zIndex: 2, bottom: 64, left: 16 }}
+                >
+                    Магазин · {coins.toLocaleString('ru-RU')} монет
+                </Button>
+                <Dialog open={shopOpen} onClose={() => setShopOpen(false)} fullWidth maxWidth="sm">
+                    <DialogTitle>Улучшения ракеты</DialogTitle>
+                    <DialogContent>
+                        <Typography>Баланс: {coins.toLocaleString('ru-RU')} монет</Typography>
+                        <Typography variant="body2" sx={{ mb: 2 }}>
+                            Полёт продолжается. Покупки и прогресс сохраняются автоматически.
+                        </Typography>
+                        {UPGRADE_KINDS.map((kind) => {
+                            const level = purchases[kind]
+                            const price = upgradePrice(level)
+                            return (
+                                <Box key={kind} sx={{ mb: 2 }}>
+                                    <Typography variant="h6">
+                                        {
+                                            { engine: 'Двигатель', scroll: 'Усилитель скролла', income: 'Доход монет' }[
+                                                kind
+                                            ]
+                                        }{' '}
+                                        · уровень {level}
+                                    </Typography>
+                                    <Typography>
+                                        {kind === 'engine'
+                                            ? `Базовая скорость: ${
+                                                  INITIAL_SPEED_KMH * (1 + level)
+                                              } км/ч. Каждый уровень: +${INITIAL_SPEED_KMH} км/ч.`
+                                            : kind === 'income'
+                                            ? `1 монета за ${(KM_PER_COIN / (1 + level)).toLocaleString('ru-RU', {
+                                                  maximumFractionDigits: 1,
+                                              })} км.${` После покупки: за ${(KM_PER_COIN / (2 + level)).toLocaleString(
+                                                  'ru-RU',
+                                                  { maximumFractionDigits: 1 }
+                                              )} км.`}`
+                                            : `Сила скролла и кнопки: ×${1 + level}. Каждый уровень: +1 к множителю.`}
+                                    </Typography>
+                                    <Button onClick={() => buyUpgrade(kind)} disabled={coins < price}>
+                                        {`Купить за ${price.toLocaleString('ru-RU')} монет`}
+                                    </Button>
+                                </Box>
+                            )
+                        })}
+                    </DialogContent>
+                    <DialogActions>
+                        <Button onClick={() => setShopOpen(false)}>Вернуться к полёту</Button>
+                    </DialogActions>
+                </Dialog>
+                <canvas
+                    ref={canvasRef}
+                    aria-label="Путь ракеты по Солнечной системе"
+                    style={{ display: 'block', width: '100%', height: '100%' }}
+                />
+            </Paper>
+        </Box>
+    )
+}
