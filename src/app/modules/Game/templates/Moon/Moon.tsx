@@ -50,14 +50,32 @@ const coinPop = keyframes`
     }
 `
 
-const earthImage = new Image()
-earthImage.src = `${process.env.PUBLIC_URL}/assets/space/earth.png`
-const destinationImages = DESTINATIONS.map((stop) => {
-    if (!stop.image) return null
-    const image = new Image()
-    image.src = `${process.env.PUBLIC_URL}/assets/space/${stop.image}`
-    return image
-})
+const MOON_ASSETS = `${process.env.PUBLIC_URL}/assets/space/moon`
+const COIN_IMAGE = `url(${process.env.PUBLIC_URL}/assets/moon/coin-128.png)`
+
+interface MoonImages {
+    earth: HTMLImageElement
+    destinations: Array<HTMLImageElement | null>
+}
+
+function createMoonImages(): MoonImages {
+    const earth = new Image()
+    earth.src = `${MOON_ASSETS}/earth.png`
+    const destinations = DESTINATIONS.map((stop) => {
+        if (!stop.image) return null
+        const image = new Image()
+        image.src = `${MOON_ASSETS}/${stop.image}`
+        return image
+    })
+    return { earth, destinations }
+}
+
+function releaseMoonImages(images: MoonImages) {
+    images.earth.src = ''
+    images.destinations.forEach((image) => {
+        if (image) image.src = ''
+    })
+}
 
 function drawPlanet(
     context: CanvasRenderingContext2D,
@@ -120,6 +138,7 @@ function drawScene(
     width: number,
     height: number,
     stars: Star[],
+    images: MoonImages,
     distanceKm: number,
     animationTime: number,
     boostSpeedKmh: number,
@@ -160,7 +179,7 @@ function drawScene(
     context.stroke()
     context.setLineDash([])
 
-    drawPlanet(context, earthImage, centerX, earthY, earthRadius, animationTime / 120_000)
+    drawPlanet(context, images.earth, centerX, earthY, earthRadius, animationTime / 120_000)
 
     const fireBoost = Math.min(1, Math.max(0, boostSpeedKmh / BOOST_FIRE_FULL_SPEED_KMH))
     const fireExtension = fireBoost * BOOST_FIRE_EXTENSION_PX
@@ -232,7 +251,7 @@ function drawScene(
     DESTINATIONS.forEach((stop, index) => {
         const y = Math.max(48, height - 96) - (stop.distanceKm - distanceKm) * pixelsPerKm
         if (y < -90 || y > height + 90) return
-        const image = destinationImages[index]
+        const image = images.destinations[index]
         if (image) {
             drawPlanet(context, image, centerX, y, 34, animationTime / 180_000)
         } else {
@@ -277,6 +296,7 @@ export const Moon: React.FC = () => {
     const saveFailuresRef = useRef(0)
     const aliveRef = useRef(true)
     const animationControlRef = useRef<AnimationControl | null>(null)
+    const imagesRef = useRef<MoonImages | null>(null)
 
     const advanceFlight = (time: number) => {
         const seconds = Math.max(0, (time - (lastUpdateRef.current ?? time)) / 1000)
@@ -421,10 +441,21 @@ export const Moon: React.FC = () => {
     }, [])
 
     useEffect(() => {
+        const images = createMoonImages()
+        imagesRef.current = images
+        return () => {
+            releaseMoonImages(images)
+            imagesRef.current = null
+        }
+    }, [])
+
+    useEffect(() => {
         const canvas = canvasRef.current
         if (!canvas) return
         const context = canvas.getContext('2d')
         if (!context) return
+        const images = imagesRef.current
+        if (!images) return
         let animationFrame = 0
         let isLoopRunning = false
         let firePhase = Math.PI / 2
@@ -467,6 +498,7 @@ export const Moon: React.FC = () => {
                 viewportWidth,
                 viewportHeight,
                 stars,
+                images,
                 distanceRef.current,
                 time,
                 boostSpeedKmh,
@@ -706,7 +738,7 @@ export const Moon: React.FC = () => {
                         sx={{
                             height: `${32}px`,
                             width: `${32}px`,
-                            backgroundImage: 'url(./assets/moon/coin.png)',
+                            backgroundImage: COIN_IMAGE,
                             backgroundSize: 'cover',
                             transformOrigin: 'center',
                             animation: coinPopKey > 0 ? `${coinPop} ${COIN_POP_DURATION_MS}ms ease-out` : 'none',
@@ -852,7 +884,7 @@ export const Moon: React.FC = () => {
                                 sx={{
                                     height: `${32}px`,
                                     width: `${32}px`,
-                                    backgroundImage: 'url(./assets/moon/coin.png)',
+                                    backgroundImage: COIN_IMAGE,
                                     backgroundSize: 'cover',
                                     transformOrigin: 'center',
                                     animation:
