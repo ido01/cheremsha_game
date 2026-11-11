@@ -1,3 +1,7 @@
+import CloseIcon from '@mui/icons-material/Close'
+import ElectricBoltIcon from '@mui/icons-material/ElectricBolt'
+import MonetizationOnIcon from '@mui/icons-material/MonetizationOn'
+import SpeedIcon from '@mui/icons-material/Speed'
 import StoreIcon from '@mui/icons-material/Store'
 import {
     Badge,
@@ -19,7 +23,6 @@ import { DESTINATIONS, getDestination } from './destinations'
 import {
     INITIAL_PURCHASES,
     INITIAL_SPEED_KMH,
-    KM_PER_COIN,
     ROUTE_DISTANCE_KM,
     SCROLL_SPEED_GAIN,
     Upgrade,
@@ -338,6 +341,7 @@ export const Moon: React.FC = () => {
         if (!runningRef.current) return
         const current = purchasesRef.current
         const price = upgradePrice(current[kind])
+        if (price > coinsRef.current) return
         if (distanceRef.current >= ROUTE_DISTANCE_KM) return
         const next = { ...current, [kind]: current[kind] + 1, spent: current.spent + price }
         purchasesRef.current = next
@@ -865,75 +869,106 @@ export const Moon: React.FC = () => {
                 <Dialog open={shopOpen} onClose={() => setShopOpen(false)} fullWidth maxWidth="sm">
                     <DialogTitle>
                         МАГАЗИН
-                        <Box
-                            sx={{
-                                position: 'absolute',
-                                zIndex: 1,
-                                top: 16,
-                                right: 16,
-                                display: 'flex',
-                                gap: '4px',
-                                alignItems: 'center',
-                            }}
+                        <IconButton
+                            aria-label="Закрыть магазин"
+                            onClick={() => setShopOpen(false)}
+                            size="small"
+                            sx={{ position: 'absolute', top: 8, right: 8 }}
                         >
-                            <Box sx={{ color: '#df813c', fontWeight: 'bold', fontSize: '24px' }}>
-                                {coins.toLocaleString('ru-RU')}
-                            </Box>
-                            <Box
-                                key={coinPopKey}
-                                sx={{
-                                    height: `${32}px`,
-                                    width: `${32}px`,
-                                    backgroundImage: COIN_IMAGE,
-                                    backgroundSize: 'cover',
-                                    transformOrigin: 'center',
-                                    animation:
-                                        coinPopKey > 0 ? `${coinPop} ${COIN_POP_DURATION_MS}ms ease-out` : 'none',
-                                }}
-                            ></Box>
-                        </Box>
+                            <CloseIcon />
+                        </IconButton>
                     </DialogTitle>
                     <DialogContent>
-                        <Typography variant="body3" sx={{ mb: 2 }}>
-                            Улучшения полета
-                        </Typography>
-                        {UPGRADE_KINDS.map((kind) => {
-                            const level = purchases[kind]
-                            const price = upgradePrice(level)
-                            return (
-                                <Box key={kind} sx={{ mb: 2 }}>
-                                    <Typography variant="h6">
-                                        {
-                                            { engine: 'Двигатель', scroll: 'Усилитель скролла', income: 'Доход монет' }[
-                                                kind
-                                            ]
-                                        }{' '}
-                                        · уровень {level}
-                                    </Typography>
-                                    <Typography>
-                                        {kind === 'engine'
-                                            ? `Базовая скорость: ${
-                                                  INITIAL_SPEED_KMH * (1 + level)
-                                              } км/ч. Каждый уровень: +${INITIAL_SPEED_KMH} км/ч.`
-                                            : kind === 'income'
-                                            ? `1 монета за ${(KM_PER_COIN / (1 + level)).toLocaleString('ru-RU', {
-                                                  maximumFractionDigits: 1,
-                                              })} км.${` После покупки: за ${(KM_PER_COIN / (2 + level)).toLocaleString(
-                                                  'ru-RU',
-                                                  { maximumFractionDigits: 1 }
-                                              )} км.`}`
-                                            : `Сила скролла и кнопки: ×${1 + level}. Каждый уровень: +1 к множителю.`}
-                                    </Typography>
-                                    <Button onClick={() => buyUpgrade(kind)} disabled={coins < price}>
-                                        {`Купить за ${price.toLocaleString('ru-RU')} монет`}
-                                    </Button>
+                        <Box
+                            sx={{
+                                display: 'flex',
+                                gap: 2,
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                            }}
+                        >
+                            <Typography variant="body3">Улучшения полета</Typography>
+                            <Box
+                                sx={{
+                                    zIndex: 1,
+                                    display: 'flex',
+                                    gap: '4px',
+                                    alignItems: 'center',
+                                }}
+                            >
+                                <Box sx={{ color: '#df813c', fontWeight: 'bold', fontSize: '24px' }}>
+                                    {coins.toLocaleString('ru-RU')}
                                 </Box>
-                            )
-                        })}
+                                <Box
+                                    key={coinPopKey}
+                                    sx={{
+                                        height: `${32}px`,
+                                        width: `${32}px`,
+                                        backgroundImage: COIN_IMAGE,
+                                        backgroundSize: 'cover',
+                                        transformOrigin: 'center',
+                                        animation:
+                                            coinPopKey > 0 ? `${coinPop} ${COIN_POP_DURATION_MS}ms ease-out` : 'none',
+                                    }}
+                                ></Box>
+                            </Box>
+                        </Box>
+                        <Box
+                            sx={{
+                                display: 'flex',
+                                gap: 2,
+                                mt: 2,
+                            }}
+                        >
+                            {UPGRADE_KINDS.map((kind) => {
+                                const level = purchases[kind]
+                                const price = upgradePrice(level)
+                                return (
+                                    <Box
+                                        key={kind}
+                                        sx={{
+                                            border: coins < price ? '2px solid #90A4AE' : '2px solid #df813c',
+                                            borderRadius: '8px',
+                                            cursor: coins < price ? 'default' : 'pointer',
+                                            p: 1,
+                                            flex: 1,
+                                            display: 'flex',
+                                            gap: 1,
+                                            flexDirection: 'column',
+                                            alignItems: 'center',
+                                        }}
+                                        onClick={() => buyUpgrade(kind)}
+                                    >
+                                        {kind === 'engine' && (
+                                            <SpeedIcon
+                                                sx={{ fontSize: '48px', color: coins < price ? '#90A4AE' : '#df813c' }}
+                                            />
+                                        )}
+                                        {kind === 'scroll' && (
+                                            <ElectricBoltIcon
+                                                sx={{ fontSize: '48px', color: coins < price ? '#90A4AE' : '#df813c' }}
+                                            />
+                                        )}
+                                        {kind === 'income' && (
+                                            <MonetizationOnIcon
+                                                sx={{ fontSize: '48px', color: coins < price ? '#90A4AE' : '#df813c' }}
+                                            />
+                                        )}
+                                        <Typography variant="h6">{level}</Typography>
+
+                                        <Button
+                                            variant="contained"
+                                            color="warning"
+                                            disabled={coins < price}
+                                            sx={{ py: 0, px: 1 }}
+                                        >
+                                            {`${price.toLocaleString('ru-RU')} монет`}
+                                        </Button>
+                                    </Box>
+                                )
+                            })}
+                        </Box>
                     </DialogContent>
-                    <DialogActions>
-                        <Button onClick={() => setShopOpen(false)}>Вернуться к полёту</Button>
-                    </DialogActions>
                 </Dialog>
                 <canvas
                     ref={canvasRef}

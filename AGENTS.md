@@ -32,13 +32,15 @@
 - Использовать MUI `sx`, тему из `src/styles/theme`, существующие компоненты и иконки.
 - Импорты из `src` разрешены через `baseUrl: ./src` (`app/...`, `types/...`, `utils/...`).
 - Соблюдать строгий TypeScript: не добавлять `any` без причины, типизировать props и ответы API.
-- Форматирование — Prettier; после изменений запускать `yarn lint` и `yarn build`.
+- Форматирование — Prettier; после каждого сохранения изменённого файла сразу запускать `yarn lint:file <path>` (ESLint с `--fix`), не откладывая до конца задачи.
+- Перед завершением задачи запускать полный `yarn lint` и `yarn build`.
 - Не менять `public/index.html`, базовую тему и общие layout-компоненты ради одной игры без необходимости.
 
 ## Команды
 
 - `yarn start` — локальная разработка на CRA.
 - `yarn lint` — `tsc --noEmit` и ESLint с автоисправлением.
+- `yarn lint:file <path>` — ESLint с автоисправлением для одного файла.
 - `yarn build` — production-сборка в `build/`.
 - `yarn test` — тесты CRA.
 - `yarn format` — форматирование файлов `src/**/*.ts` и `src/**/*.tsx`.
