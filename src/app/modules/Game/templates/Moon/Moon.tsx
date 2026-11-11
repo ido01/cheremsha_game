@@ -1,4 +1,17 @@
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Typography } from '@mui/material'
+import StoreIcon from '@mui/icons-material/Store'
+import {
+    Badge,
+    Box,
+    Button,
+    Dialog,
+    DialogActions,
+    DialogContent,
+    DialogTitle,
+    IconButton,
+    Paper,
+    Typography,
+} from '@mui/material'
+import { keyframes } from '@mui/material/styles'
 import React, { useEffect, useMemo, useRef } from 'react'
 
 import { BOOST_DECAY_PER_SECOND, FlightResponse, moonApi } from './api'
@@ -21,7 +34,20 @@ const BOOST_FIRE_EXTENSION_PX = 34
 const FIRE_FLICKER_BASE_RATE = 1000 / 150
 const FIRE_FLICKER_BOOST_GAIN = 3
 const FIRE_OPACITY_BOOST_REDUCTION = 0.4
-const PERIODIC_SAVE_INTERVAL_MS = 15000
+const PERIODIC_SAVE_INTERVAL_MS = 30000
+const MAX_SAVE_FAILURES = 10
+const COIN_POP_DURATION_MS = 200
+const coinPop = keyframes`
+    0% {
+        transform: scale(1);
+    }
+    45% {
+        transform: scale(1.35);
+    }
+    100% {
+        transform: scale(1);
+    }
+`
 
 const earthImage = new Image()
 earthImage.src = `${process.env.PUBLIC_URL}/assets/space/earth.png`
@@ -214,6 +240,8 @@ export const Moon: React.FC = () => {
     const [shopOpen, setShopOpen] = React.useState(false)
     const [coins, setCoins] = React.useState(0)
     const coinsRef = useRef(0)
+    const [coinPopKey, setCoinPopKey] = React.useState(0)
+    const previousCoinsRef = useRef<number | null>(null)
     const [purchases, setPurchases] = React.useState({ ...INITIAL_PURCHASES })
     const purchasesRef = useRef(purchases)
     const incomeDistanceRef = useRef(0)
@@ -223,6 +251,7 @@ export const Moon: React.FC = () => {
     const boostSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
     const boostActiveRef = useRef(false)
     const arrivalSavedRef = useRef(false)
+    const saveFailuresRef = useRef(0)
 
     const advanceFlight = (time: number) => {
         const seconds = Math.max(0, (time - (lastUpdateRef.current ?? time)) / 1000)
@@ -287,16 +316,20 @@ export const Moon: React.FC = () => {
                 savedAt: Date.now(),
             })
             .then(({ state }) => {
+                saveFailuresRef.current = 0
                 coinsRef.current = state.coins
                 setCoins(state.coins)
                 purchasesRef.current = state.purchases
                 setPurchases(state.purchases)
             })
             .catch(() => {
-                runningRef.current = false
-                setError(
-                    'Не удалось сохранить полёт в API. Перезагрузите игру для восстановления серверного состояния.'
-                )
+                saveFailuresRef.current += 1
+                if (saveFailuresRef.current >= MAX_SAVE_FAILURES) {
+                    runningRef.current = false
+                    setError(
+                        'Не удалось сохранить полёт в API после нескольких попыток. Перезагрузите игру для восстановления серверного состояния.'
+                    )
+                }
             })
     }
 
@@ -317,6 +350,7 @@ export const Moon: React.FC = () => {
                 setSpeedKmh(state.speedKmh)
                 setPurchases(state.purchases)
                 coinsRef.current = state.coins
+                previousCoinsRef.current = state.coins
                 setCoins(state.coins)
                 lastUpdateRef.current = performance.now()
                 runningRef.current = state.started
@@ -413,11 +447,24 @@ export const Moon: React.FC = () => {
         }
     }, [])
 
+    useEffect(() => {
+        const previous = previousCoinsRef.current
+        previousCoinsRef.current = coins
+        if (previous !== null && coins > previous) {
+            setCoinPopKey((value) => value + 1)
+        }
+    }, [coins])
+
     const destination = getDestination(distanceKm)
 
     const targetDistanceKm = useMemo(() => {
         return Math.ceil(Math.max(0, destination.distanceKm)).toLocaleString('ru-RU')
     }, [destination?.distanceKm])
+
+    const canBuyUpgrade = useMemo(
+        () => distanceKm < ROUTE_DISTANCE_KM && UPGRADE_KINDS.some((kind) => coins >= upgradePrice(purchases[kind])),
+        [coins, distanceKm, purchases]
+    )
 
     const targetRemainingKm = Math.max(0, destination.distanceKm - distanceKm)
     const remainingKm = ROUTE_DISTANCE_KM - distanceKm
@@ -485,6 +532,7 @@ export const Moon: React.FC = () => {
                 </DialogActions>
             </Dialog>
             <Paper
+                square
                 sx={{
                     width: '100%',
                     height: '100%',
@@ -507,14 +555,17 @@ export const Moon: React.FC = () => {
                     }}
                 >
                     <Box
+                        key={coinPopKey}
                         sx={{
                             height: `${32}px`,
                             width: `${32}px`,
                             backgroundImage: 'url(./assets/moon/coin.png)',
                             backgroundSize: 'cover',
+                            transformOrigin: 'center',
+                            animation: coinPopKey > 0 ? `${coinPop} ${COIN_POP_DURATION_MS}ms ease-out` : 'none',
                         }}
                     ></Box>
-                    <Box sx={{ color: 'rgb(231, 155, 73)', fontWeight: 'bold', fontSize: '24px' }}>
+                    <Box sx={{ color: '#e79b49', fontWeight: 'bold', fontSize: '24px' }}>
                         {coins.toLocaleString('ru-RU')}
                     </Box>
                 </Box>
@@ -589,21 +640,31 @@ export const Moon: React.FC = () => {
                         </Box>
                     </Box>
                 </Box>
-                <Button
-                    variant="contained"
-                    onClick={() => activateBoost()}
-                    disabled={remainingKm === 0}
-                    sx={{ position: 'absolute', zIndex: 2, bottom: 16, left: 16 }}
-                >
-                    Ускорить · скролл или нажатие
-                </Button>
-                <Button
-                    variant="contained"
+                <IconButton
+                    size="large"
                     onClick={() => setShopOpen(true)}
-                    sx={{ position: 'absolute', zIndex: 2, bottom: 64, left: 16 }}
+                    sx={{ color: '#e79b49', position: 'absolute', zIndex: 2, bottom: 16, left: 16 }}
                 >
-                    Магазин · {coins.toLocaleString('ru-RU')} монет
-                </Button>
+                    <StoreIcon />
+                    {canBuyUpgrade && (
+                        <Badge
+                            badgeContent={''}
+                            color="error"
+                            overlap="circular"
+                            sx={{
+                                top: '-8px',
+                                right: '2px',
+                                '& .MuiBadge-badge': {
+                                    padding: 0,
+                                    width: '8px',
+                                    height: '8px',
+                                    minWidth: '8px',
+                                    borderRadius: '50%',
+                                },
+                            }}
+                        />
+                    )}
+                </IconButton>
                 <Box
                     sx={{
                         position: 'absolute',
@@ -623,11 +684,39 @@ export const Moon: React.FC = () => {
                     FPS: {fps}
                 </Box>
                 <Dialog open={shopOpen} onClose={() => setShopOpen(false)} fullWidth maxWidth="sm">
-                    <DialogTitle>Улучшения ракеты</DialogTitle>
+                    <DialogTitle>
+                        МАГАЗИН
+                        <Box
+                            sx={{
+                                position: 'absolute',
+                                zIndex: 1,
+                                top: 16,
+                                right: 16,
+                                display: 'flex',
+                                gap: '4px',
+                                alignItems: 'center',
+                            }}
+                        >
+                            <Box sx={{ color: '#df813c', fontWeight: 'bold', fontSize: '24px' }}>
+                                {coins.toLocaleString('ru-RU')}
+                            </Box>
+                            <Box
+                                key={coinPopKey}
+                                sx={{
+                                    height: `${32}px`,
+                                    width: `${32}px`,
+                                    backgroundImage: 'url(./assets/moon/coin.png)',
+                                    backgroundSize: 'cover',
+                                    transformOrigin: 'center',
+                                    animation:
+                                        coinPopKey > 0 ? `${coinPop} ${COIN_POP_DURATION_MS}ms ease-out` : 'none',
+                                }}
+                            ></Box>
+                        </Box>
+                    </DialogTitle>
                     <DialogContent>
-                        <Typography>Баланс: {coins.toLocaleString('ru-RU')} монет</Typography>
-                        <Typography variant="body2" sx={{ mb: 2 }}>
-                            Полёт продолжается. Покупки и прогресс сохраняются автоматически.
+                        <Typography variant="body3" sx={{ mb: 2 }}>
+                            Улучшения полета
                         </Typography>
                         {UPGRADE_KINDS.map((kind) => {
                             const level = purchases[kind]
