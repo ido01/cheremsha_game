@@ -37,6 +37,7 @@ const FIRE_OPACITY_BOOST_REDUCTION = 0.4
 const PERIODIC_SAVE_INTERVAL_MS = 30000
 const MAX_SAVE_FAILURES = 10
 const COIN_POP_DURATION_MS = 200
+const HUD_UPDATE_INTERVAL_MS = 100
 const coinPop = keyframes`
     0% {
         transform: scale(1);
@@ -84,22 +85,47 @@ function mixColor(from: [number, number, number], to: [number, number, number], 
     return `rgb(${red}, ${green}, ${blue})`
 }
 
+interface Star {
+    x: number
+    baseY: number
+    speed: number
+    radius: number
+    color: string
+}
+
+interface AnimationControl {
+    start: () => void
+    stop: () => void
+    draw: () => void
+}
+
+function createStars(width: number, height: number): Star[] {
+    const random = (seed: number) => Math.abs(Math.sin(seed * 12.9898) * 43_758.5453) % 1
+    const count = Math.floor((width * height) / 5_000)
+    const stars: Star[] = []
+    for (let index = 0; index < count; index += 1) {
+        stars.push({
+            x: random(index + 1) * width,
+            baseY: random(index + 2) * height,
+            speed: 0.3 + random(index + 5) * 1.2,
+            radius: random(index + 3) * 1.4 + 0.3,
+            color: `rgba(255, 255, 255, ${random(index + 4) * 0.65 + 0.2})`,
+        })
+    }
+    return stars
+}
+
 function drawScene(
-    canvas: HTMLCanvasElement,
+    context: CanvasRenderingContext2D,
+    width: number,
+    height: number,
+    stars: Star[],
     distanceKm: number,
     animationTime: number,
     boostSpeedKmh: number,
     fireOpacity: number
 ) {
-    const context = canvas.getContext('2d')
-    if (!context) return
-
-    const pixelRatio = window.devicePixelRatio || 1
-    const width = canvas.clientWidth
-    const height = canvas.clientHeight
-    canvas.width = width * pixelRatio
-    canvas.height = height * pixelRatio
-    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
+    if (width <= 0 || height <= 0) return
 
     const gradientShift = (Math.sin(animationTime / 2_500) + 1) / 2
     const gradient = context.createLinearGradient(0, 0, width, height)
@@ -109,16 +135,13 @@ function drawScene(
     context.fillStyle = gradient
     context.fillRect(0, 0, width, height)
 
-    const random = (seed: number) => Math.abs(Math.sin(seed * 12.9898) * 43_758.5453) % 1
-    for (let index = 0; index < Math.floor((width * height) / 5_000); index += 1) {
-        const x = random(index + 1) * width
-        const starSpeed = 0.3 + random(index + 5) * 1.2
-        const starOffset = (distanceKm / INITIAL_SPEED_KMH) * 3600 * 62.5
-        const y = (random(index + 2) * height + starOffset * starSpeed) % height
-        const radius = random(index + 3) * 1.4 + 0.3
-        context.fillStyle = `rgba(255, 255, 255, ${random(index + 4) * 0.65 + 0.2})`
+    const starOffset = (distanceKm / INITIAL_SPEED_KMH) * 3600 * 62.5
+    for (let index = 0; index < stars.length; index += 1) {
+        const star = stars[index]
+        const y = (star.baseY + starOffset * star.speed) % height
+        context.fillStyle = star.color
         context.beginPath()
-        context.arc(x, y, radius, 0, Math.PI * 2)
+        context.arc(star.x, y, star.radius, 0, Math.PI * 2)
         context.fill()
     }
 
@@ -252,6 +275,8 @@ export const Moon: React.FC = () => {
     const boostActiveRef = useRef(false)
     const arrivalSavedRef = useRef(false)
     const saveFailuresRef = useRef(0)
+    const aliveRef = useRef(true)
+    const animationControlRef = useRef<AnimationControl | null>(null)
 
     const advanceFlight = (time: number) => {
         const seconds = Math.max(0, (time - (lastUpdateRef.current ?? time)) / 1000)
@@ -316,6 +341,7 @@ export const Moon: React.FC = () => {
                 savedAt: Date.now(),
             })
             .then(({ state }) => {
+                if (!aliveRef.current) return
                 saveFailuresRef.current = 0
                 coinsRef.current = state.coins
                 setCoins(state.coins)
@@ -323,9 +349,11 @@ export const Moon: React.FC = () => {
                 setPurchases(state.purchases)
             })
             .catch(() => {
+                if (!aliveRef.current) return
                 saveFailuresRef.current += 1
                 if (saveFailuresRef.current >= MAX_SAVE_FAILURES) {
                     runningRef.current = false
+                    animationControlRef.current?.stop()
                     setError(
                         'Не удалось сохранить полёт в API после нескольких попыток. Перезагрузите игру для восстановления серверного состояния.'
                     )
@@ -334,9 +362,11 @@ export const Moon: React.FC = () => {
     }
 
     useEffect(() => {
+        aliveRef.current = true
         let cancelled = false
+        const loadController = new AbortController()
         void moonApi
-            .load()
+            .load(loadController.signal)
             .then((response) => {
                 if (cancelled) return
                 const state = response.state
@@ -354,6 +384,11 @@ export const Moon: React.FC = () => {
                 setCoins(state.coins)
                 lastUpdateRef.current = performance.now()
                 runningRef.current = state.started
+                if (state.started && !document.hidden) {
+                    animationControlRef.current?.start()
+                } else {
+                    animationControlRef.current?.draw()
+                }
                 if (!state.started || response.backgroundDistanceKm > 0) {
                     setWelcome(response)
                 } else {
@@ -375,7 +410,9 @@ export const Moon: React.FC = () => {
         document.addEventListener('visibilitychange', onHide)
         return () => {
             cancelled = true
+            loadController.abort()
             persist()
+            aliveRef.current = false
             runningRef.current = false
             window.clearInterval(interval)
             window.removeEventListener('pagehide', persist)
@@ -386,16 +423,75 @@ export const Moon: React.FC = () => {
     useEffect(() => {
         const canvas = canvasRef.current
         if (!canvas) return
+        const context = canvas.getContext('2d')
+        if (!context) return
         let animationFrame = 0
+        let isLoopRunning = false
         let firePhase = Math.PI / 2
         let lastRenderTime: number | null = null
         let framesInPeriod = 0
         let fpsPeriodStartedAt = performance.now()
+        let lastHudUpdateAt = performance.now() - HUD_UPDATE_INTERVAL_MS
+        let wasArrived = false
+        let viewportWidth = 0
+        let viewportHeight = 0
+        let pixelRatio = 0
+        let stars: Star[] = []
         lastUpdateRef.current = performance.now()
 
+        const resizeCanvas = (width: number, height: number) => {
+            if (width <= 0 || height <= 0) {
+                viewportWidth = width
+                viewportHeight = height
+                stars = []
+                return
+            }
+            const sizeChanged = viewportWidth !== width || viewportHeight !== height
+            const nextPixelRatio = window.devicePixelRatio || 1
+            const backingWidth = Math.round(width * nextPixelRatio)
+            const backingHeight = Math.round(height * nextPixelRatio)
+            if (canvas.width !== backingWidth || canvas.height !== backingHeight || pixelRatio !== nextPixelRatio) {
+                canvas.width = backingWidth
+                canvas.height = backingHeight
+                context.setTransform(nextPixelRatio, 0, 0, nextPixelRatio, 0, 0)
+            }
+            viewportWidth = width
+            viewportHeight = height
+            pixelRatio = nextPixelRatio
+            if (sizeChanged) stars = createStars(width, height)
+        }
+
+        const drawFrame = (time: number, boostSpeedKmh: number, fireOpacity: number) => {
+            drawScene(
+                context,
+                viewportWidth,
+                viewportHeight,
+                stars,
+                distanceRef.current,
+                time,
+                boostSpeedKmh,
+                fireOpacity
+            )
+        }
+
+        const drawCurrentScene = (time: number) => {
+            const baseSpeed = INITIAL_SPEED_KMH * (1 + purchasesRef.current.engine)
+            const boostSpeedKmh = Math.max(0, speedRef.current - baseSpeed)
+            const fireBoost = Math.min(1, Math.max(0, boostSpeedKmh / BOOST_FIRE_FULL_SPEED_KMH))
+            const fireOpacity = ((Math.sin(firePhase) + 1) / 2) * (1 - fireBoost * FIRE_OPACITY_BOOST_REDUCTION)
+            drawFrame(time, boostSpeedKmh, fireOpacity)
+        }
+
         const render = (time: number) => {
+            if (document.hidden || !runningRef.current) {
+                isLoopRunning = false
+                animationFrame = 0
+                return
+            }
             advanceFlight(time)
             const arrived = distanceRef.current >= ROUTE_DISTANCE_KM
+            const arrivedNow = arrived && !wasArrived
+            wasArrived = arrived
             const baseSpeed = INITIAL_SPEED_KMH * (1 + purchasesRef.current.engine)
             // Exponential decay never reaches zero exactly; finish the boost
             // once its remaining contribution is below 0.1 km/h.
@@ -419,9 +515,14 @@ export const Moon: React.FC = () => {
             const fireBoost = Math.min(1, Math.max(0, boostSpeedKmh / BOOST_FIRE_FULL_SPEED_KMH))
             firePhase += frameSeconds * FIRE_FLICKER_BASE_RATE * (1 + fireBoost * FIRE_FLICKER_BOOST_GAIN)
             const fireOpacity = ((Math.sin(firePhase) + 1) / 2) * (1 - fireBoost * FIRE_OPACITY_BOOST_REDUCTION)
-            setSpeedKmh(speedRef.current)
-            setDistanceKm(distanceRef.current)
-            drawScene(canvas, distanceRef.current, time, boostSpeedKmh, fireOpacity)
+            if (arrivedNow || time - lastHudUpdateAt >= HUD_UPDATE_INTERVAL_MS) {
+                lastHudUpdateAt = time
+                setSpeedKmh(speedRef.current)
+                setDistanceKm(distanceRef.current)
+            }
+            const nextPixelRatio = window.devicePixelRatio || 1
+            if (nextPixelRatio !== pixelRatio) resizeCanvas(viewportWidth, viewportHeight)
+            drawFrame(time, boostSpeedKmh, fireOpacity)
             framesInPeriod += 1
             const fpsElapsed = time - fpsPeriodStartedAt
             if (fpsElapsed >= 1000) {
@@ -432,16 +533,62 @@ export const Moon: React.FC = () => {
             animationFrame = requestAnimationFrame(render)
         }
 
+        const stop = () => {
+            if (animationFrame !== 0) cancelAnimationFrame(animationFrame)
+            animationFrame = 0
+            isLoopRunning = false
+        }
+
+        const start = () => {
+            if (isLoopRunning || document.hidden || !runningRef.current) return
+            isLoopRunning = true
+            lastRenderTime = null
+            framesInPeriod = 0
+            fpsPeriodStartedAt = performance.now()
+            animationFrame = requestAnimationFrame(render)
+        }
+
+        const draw = () => {
+            const nextPixelRatio = window.devicePixelRatio || 1
+            if (nextPixelRatio !== pixelRatio) resizeCanvas(viewportWidth, viewportHeight)
+            drawCurrentScene(performance.now())
+        }
+
+        animationControlRef.current = { start, stop, draw }
+
+        resizeCanvas(canvas.clientWidth, canvas.clientHeight)
+        drawCurrentScene(performance.now())
+        const resizeObserver = new ResizeObserver(([entry]) => {
+            if (!entry) return
+            resizeCanvas(entry.contentRect.width, entry.contentRect.height)
+            drawCurrentScene(performance.now())
+        })
+        resizeObserver.observe(canvas)
+        if (runningRef.current && !document.hidden) start()
+
+        const onVisibilityChange = () => {
+            if (document.hidden) {
+                stop()
+            } else if (runningRef.current) {
+                start()
+            } else {
+                drawCurrentScene(performance.now())
+            }
+        }
+
         const handleWheel = (event: WheelEvent) => {
             if (event.ctrlKey || event.deltaY === 0) return
             event.preventDefault()
             const unitPixels = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientHeight : 1
             activateBoost(Math.abs(event.deltaY) * unitPixels)
         }
-        animationFrame = requestAnimationFrame(render)
+        document.addEventListener('visibilitychange', onVisibilityChange)
         canvas.addEventListener('wheel', handleWheel, { passive: false })
         return () => {
-            cancelAnimationFrame(animationFrame)
+            stop()
+            animationControlRef.current = null
+            resizeObserver.disconnect()
+            document.removeEventListener('visibilitychange', onVisibilityChange)
             if (boostSaveTimerRef.current !== null) clearTimeout(boostSaveTimerRef.current)
             canvas.removeEventListener('wheel', handleWheel)
         }
@@ -467,7 +614,6 @@ export const Moon: React.FC = () => {
     )
 
     const targetRemainingKm = Math.max(0, destination.distanceKm - distanceKm)
-    const remainingKm = ROUTE_DISTANCE_KM - distanceKm
     // Calculate from total distance so fractional kilometres and multiple
     // reward thresholds crossed in a single frame are never lost.
     const hoursRemaining = speedKmh > 0 ? targetRemainingKm / speedKmh : 0
@@ -520,6 +666,7 @@ export const Moon: React.FC = () => {
                                 if (!runningRef.current) {
                                     lastUpdateRef.current = performance.now()
                                     runningRef.current = true
+                                    animationControlRef.current?.start()
                                 }
                                 persist()
                                 setWelcome(null)

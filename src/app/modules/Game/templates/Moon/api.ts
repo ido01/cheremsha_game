@@ -107,33 +107,78 @@ function parseResponse(response: ApiResponse): FlightResponse {
     }
     return { state, backgroundDistanceKm: data.backgroundDistanceKm }
 }
-let saveQueue: Promise<unknown> = Promise.resolve()
+const MOON_REQUEST_TIMEOUT_MS = 15_000
+
+interface PendingSave {
+    state: FlightState
+    promise: Promise<FlightResponse>
+    resolve: (response: FlightResponse) => void
+    reject: (reason?: unknown) => void
+}
+
+let activeSave: Promise<FlightResponse> | null = null
+let pendingSave: PendingSave | null = null
+
+async function saveState(state: FlightState): Promise<FlightResponse> {
+    return parseResponse(
+        await request('games/moon', {
+            method: 'PUT',
+            timeout: MOON_REQUEST_TIMEOUT_MS,
+            data: {
+                distanceKm: state.distanceKm,
+                incomeDistanceKm: state.incomeDistance,
+                speedKmh: state.speedKmh,
+                purchases: {
+                    engine: state.purchases.engine,
+                    scroll: state.purchases.scroll,
+                    income: state.purchases.income,
+                },
+                spentCoins: state.purchases.spent,
+                started: state.started,
+                savedAt: state.savedAt,
+            },
+        })
+    )
+}
+
+function enqueueSave(state: FlightState): Promise<FlightResponse> {
+    if (pendingSave) {
+        pendingSave.state = state
+        return pendingSave.promise
+    }
+
+    if (!activeSave) {
+        const operation = saveState(state)
+        activeSave = operation
+        const release = () => {
+            activeSave = null
+            if (!pendingSave) return
+            const next = pendingSave
+            pendingSave = null
+            const nextOperation = saveState(next.state)
+            activeSave = nextOperation
+            void nextOperation.then(next.resolve, next.reject)
+            void nextOperation.then(release, release)
+        }
+        void operation.then(release, release)
+        return operation
+    }
+
+    let resolve!: (response: FlightResponse) => void
+    let reject!: (reason?: unknown) => void
+    const promise = new Promise<FlightResponse>((resolvePromise, rejectPromise) => {
+        resolve = resolvePromise
+        reject = rejectPromise
+    })
+    pendingSave = { state, promise, resolve, reject }
+    return promise
+}
+
 export const moonApi = {
-    async load(): Promise<FlightResponse> {
-        return parseResponse(await request('games/moon', { method: 'GET' }))
+    async load(signal?: AbortSignal): Promise<FlightResponse> {
+        return parseResponse(await request('games/moon', { method: 'GET', signal, timeout: MOON_REQUEST_TIMEOUT_MS }))
     },
     async save(state: FlightState): Promise<FlightResponse> {
-        const operation = saveQueue.then(async () =>
-            parseResponse(
-                await request('games/moon', {
-                    method: 'PUT',
-                    data: {
-                        distanceKm: state.distanceKm,
-                        incomeDistanceKm: state.incomeDistance,
-                        speedKmh: state.speedKmh,
-                        purchases: {
-                            engine: state.purchases.engine,
-                            scroll: state.purchases.scroll,
-                            income: state.purchases.income,
-                        },
-                        spentCoins: state.purchases.spent,
-                        started: state.started,
-                        savedAt: state.savedAt,
-                    },
-                })
-            )
-        )
-        saveQueue = operation.catch(() => undefined)
-        return operation
+        return enqueueSave(state)
     },
 }

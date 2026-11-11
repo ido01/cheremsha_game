@@ -66,7 +66,7 @@ test('GET restores server balance and background distance', async () => {
         },
     })
     const response = await moonApi.load()
-    expect(request).toHaveBeenCalledWith('games/moon', { method: 'GET' })
+    expect(request).toHaveBeenCalledWith('games/moon', expect.objectContaining({ method: 'GET', timeout: 15_000 }))
     expect(response.state.coins).toBe(9)
     expect(response.backgroundDistanceKm).toBe(300)
     expect(response.state.incomeDistance).toBe(5250)
@@ -77,13 +77,65 @@ test('GET reports missing response fields', async () => {
     await expect(moonApi.load()).rejects.toThrow('coins')
 })
 
-test('PUT saves client-calculated coins and fractional income progress', async () => {
+test('PUT saves the current contract without client-calculated balance', async () => {
     const state = flight()
+    state.incomeDistance = 12.5
+    state.purchases.spent = 3
     await moonApi.save(state)
     const [path, config] = (request as jest.Mock).mock.calls[0]
     expect(path).toBe('games/moon')
     expect(config.method).toBe('PUT')
-    expect(config.data.coins).toBe(state.coins)
+    expect(config.timeout).toBe(15_000)
     expect(config.data.incomeDistanceKm).toBe(state.incomeDistance)
+    expect(config.data.spentCoins).toBe(state.purchases.spent)
+    expect(config.data).not.toHaveProperty('coins')
+    expect(config.data).not.toHaveProperty('totalEarnedCoins')
     expect(config.data.purchases).not.toHaveProperty('spent')
+})
+
+test('PUT keeps only the latest snapshot while a save is in flight', async () => {
+    let resolveFirst!: (value: unknown) => void
+    let resolveSecond!: (value: unknown) => void
+    const firstRequest = new Promise<unknown>((resolve) => {
+        resolveFirst = resolve
+    })
+    const secondRequest = new Promise<unknown>((resolve) => {
+        resolveSecond = resolve
+    })
+    ;(request as jest.Mock).mockImplementationOnce(() => firstRequest).mockImplementationOnce(() => secondRequest)
+
+    const response = (distanceKm: number) => ({
+        data: { ...flight(), distanceKm, backgroundDistanceKm: 0 },
+    })
+    const firstSave = moonApi.save({ ...flight(), distanceKm: 1 })
+    const secondSave = moonApi.save({ ...flight(), distanceKm: 2 })
+    const thirdSave = moonApi.save({ ...flight(), distanceKm: 3 })
+
+    expect(request).toHaveBeenCalledTimes(1)
+    expect((request as jest.Mock).mock.calls[0][1].data.distanceKm).toBe(1)
+
+    resolveFirst(response(1))
+    await firstSave
+    await Promise.resolve()
+
+    expect(request).toHaveBeenCalledTimes(2)
+    expect((request as jest.Mock).mock.calls[1][1].data.distanceKm).toBe(3)
+
+    resolveSecond(response(3))
+    await Promise.all([secondSave, thirdSave])
+})
+
+test('PUT continues with the latest snapshot after a failed save', async () => {
+    ;(request as jest.Mock).mockRejectedValueOnce(new Error('timeout')).mockResolvedValueOnce({
+        data: { ...flight(), distanceKm: 2, backgroundDistanceKm: 0 },
+    })
+
+    const firstSave = moonApi.save({ ...flight(), distanceKm: 1 })
+    const secondSave = moonApi.save({ ...flight(), distanceKm: 2 })
+
+    await expect(firstSave).rejects.toThrow('timeout')
+    await expect(secondSave).resolves.toMatchObject({ state: { distanceKm: 2 } })
+
+    expect(request).toHaveBeenCalledTimes(2)
+    expect((request as jest.Mock).mock.calls[1][1].data.distanceKm).toBe(2)
 })
