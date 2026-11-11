@@ -1,5 +1,5 @@
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Typography } from '@mui/material'
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useMemo, useRef } from 'react'
 
 import { BOOST_DECAY_PER_SECOND, FlightResponse, moonApi } from './api'
 import { DESTINATIONS, getDestination } from './destinations'
@@ -16,6 +16,12 @@ import {
 
 const VISUAL_SCALE = 120
 const BOOST_SPEED_KMH = 900000
+const BOOST_FIRE_FULL_SPEED_KMH = 90000
+const BOOST_FIRE_EXTENSION_PX = 34
+const FIRE_FLICKER_BASE_RATE = 1000 / 150
+const FIRE_FLICKER_BOOST_GAIN = 3
+const FIRE_OPACITY_BOOST_REDUCTION = 0.4
+const PERIODIC_SAVE_INTERVAL_MS = 15000
 
 const earthImage = new Image()
 earthImage.src = `${process.env.PUBLIC_URL}/assets/space/earth.png`
@@ -52,7 +58,13 @@ function mixColor(from: [number, number, number], to: [number, number, number], 
     return `rgb(${red}, ${green}, ${blue})`
 }
 
-function drawScene(canvas: HTMLCanvasElement, distanceKm: number, animationTime: number) {
+function drawScene(
+    canvas: HTMLCanvasElement,
+    distanceKm: number,
+    animationTime: number,
+    boostSpeedKmh: number,
+    fireOpacity: number
+) {
     const context = canvas.getContext('2d')
     if (!context) return
 
@@ -101,9 +113,12 @@ function drawScene(canvas: HTMLCanvasElement, distanceKm: number, animationTime:
 
     drawPlanet(context, earthImage, centerX, earthY, earthRadius, animationTime / 120_000)
 
+    const fireBoost = Math.min(1, Math.max(0, boostSpeedKmh / BOOST_FIRE_FULL_SPEED_KMH))
+    const fireExtension = fireBoost * BOOST_FIRE_EXTENSION_PX
+    const fireHorizontalExtension = fireExtension * 0.25
     const rocketX = centerX
-    // The rocket is fixed in the viewport; the world moves behind it.
-    const rocketY = height - 96
+    // Boost lifts the rocket by the same amount the flame stretches downwards.
+    const rocketY = height - 96 - fireExtension / 3
     const visibleRocketY = Math.max(48, rocketY)
     context.save()
     context.translate(rocketX, visibleRocketY)
@@ -131,20 +146,30 @@ function drawScene(canvas: HTMLCanvasElement, distanceKm: number, animationTime:
         context.fill()
     })
 
-    const fireOpacity = (Math.sin(animationTime / 150) + 1) / 2
     context.lineWidth = 3
     context.strokeStyle = `rgba(255, 87, 34, ${fireOpacity})`
     context.beginPath()
-    context.moveTo(-15, 26)
+    context.moveTo(-15 - fireHorizontalExtension, 26 + fireHorizontalExtension)
     context.lineTo(0, 17)
-    context.lineTo(15, 26)
+    context.lineTo(15 + fireHorizontalExtension, 26 + fireHorizontalExtension)
     context.stroke()
     context.strokeStyle = `rgba(255, 153, 0, ${fireOpacity})`
+    context.fillStyle = `rgba(255, 153, 0, ${fireOpacity * fireBoost})`
     context.beginPath()
-    context.moveTo(-13, 28)
+    context.moveTo(-13 - fireHorizontalExtension, 28 + fireHorizontalExtension)
     context.lineTo(0, 20)
-    context.lineTo(13, 28)
+    context.lineTo(13 + fireHorizontalExtension, 28 + fireHorizontalExtension)
     context.stroke()
+    context.fill()
+    // The lower flame edge closes into a diamond and stretches its bottom vertex.
+    context.strokeStyle = `rgba(255, 153, 0, ${fireOpacity * fireBoost})`
+    context.fillStyle = `rgba(255, 153, 0, ${fireOpacity * fireBoost})`
+    context.beginPath()
+    context.moveTo(-13 - fireHorizontalExtension, 28 + fireHorizontalExtension)
+    context.lineTo(0, 28 + fireExtension * 2)
+    context.lineTo(13 + fireHorizontalExtension, 28 + fireHorizontalExtension)
+    context.stroke()
+    context.fill()
     context.restore()
 
     context.fillStyle = 'rgba(255, 255, 255, 0.85)'
@@ -185,6 +210,7 @@ export const Moon: React.FC = () => {
     const canvasRef = useRef<HTMLCanvasElement>(null)
     const [distanceKm, setDistanceKm] = React.useState(0)
     const [speedKmh, setSpeedKmh] = React.useState(INITIAL_SPEED_KMH)
+    const [fps, setFps] = React.useState(0)
     const [shopOpen, setShopOpen] = React.useState(false)
     const [coins, setCoins] = React.useState(0)
     const coinsRef = useRef(0)
@@ -307,7 +333,7 @@ export const Moon: React.FC = () => {
                     setError(loadError instanceof Error ? loadError.message : 'Не удалось загрузить полёт из API.')
                 }
             })
-        const interval = window.setInterval(persist, 2000)
+        const interval = window.setInterval(persist, PERIODIC_SAVE_INTERVAL_MS)
         const onHide = () => {
             if (document.hidden) persist()
         }
@@ -327,6 +353,10 @@ export const Moon: React.FC = () => {
         const canvas = canvasRef.current
         if (!canvas) return
         let animationFrame = 0
+        let firePhase = Math.PI / 2
+        let lastRenderTime: number | null = null
+        let framesInPeriod = 0
+        let fpsPeriodStartedAt = performance.now()
         lastUpdateRef.current = performance.now()
 
         const render = (time: number) => {
@@ -348,9 +378,23 @@ export const Moon: React.FC = () => {
                 }
                 persist()
             }
+            const frameSeconds =
+                lastRenderTime === null ? 0 : Math.min(0.1, Math.max(0, (time - lastRenderTime) / 1000))
+            lastRenderTime = time
+            const boostSpeedKmh = Math.max(0, speedRef.current - baseSpeed)
+            const fireBoost = Math.min(1, Math.max(0, boostSpeedKmh / BOOST_FIRE_FULL_SPEED_KMH))
+            firePhase += frameSeconds * FIRE_FLICKER_BASE_RATE * (1 + fireBoost * FIRE_FLICKER_BOOST_GAIN)
+            const fireOpacity = ((Math.sin(firePhase) + 1) / 2) * (1 - fireBoost * FIRE_OPACITY_BOOST_REDUCTION)
             setSpeedKmh(speedRef.current)
             setDistanceKm(distanceRef.current)
-            drawScene(canvas, distanceRef.current, time)
+            drawScene(canvas, distanceRef.current, time, boostSpeedKmh, fireOpacity)
+            framesInPeriod += 1
+            const fpsElapsed = time - fpsPeriodStartedAt
+            if (fpsElapsed >= 1000) {
+                setFps(Math.round((framesInPeriod * 1000) / fpsElapsed))
+                framesInPeriod = 0
+                fpsPeriodStartedAt = time
+            }
             animationFrame = requestAnimationFrame(render)
         }
 
@@ -370,11 +414,16 @@ export const Moon: React.FC = () => {
     }, [])
 
     const destination = getDestination(distanceKm)
+
+    const targetDistanceKm = useMemo(() => {
+        return Math.ceil(Math.max(0, destination.distanceKm)).toLocaleString('ru-RU')
+    }, [destination?.distanceKm])
+
     const targetRemainingKm = Math.max(0, destination.distanceKm - distanceKm)
     const remainingKm = ROUTE_DISTANCE_KM - distanceKm
     // Calculate from total distance so fractional kilometres and multiple
     // reward thresholds crossed in a single frame are never lost.
-    const hoursRemaining = targetRemainingKm / (INITIAL_SPEED_KMH * (1 + purchases.engine))
+    const hoursRemaining = speedKmh > 0 ? targetRemainingKm / speedKmh : 0
     const daysRemaining = Math.floor(hoursRemaining / 24)
     const clockHours = Math.floor(hoursRemaining % 24)
     const clockMinutes = Math.floor((hoursRemaining % 1) * 60)
@@ -502,6 +551,10 @@ export const Moon: React.FC = () => {
                 <Box
                     sx={{
                         position: 'absolute',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'flex-end',
+                        zIndex: 1,
                         top: 16,
                         right: 16,
                         bgcolor: 'rgba(3, 7, 22, 0.78)',
@@ -520,26 +573,20 @@ export const Moon: React.FC = () => {
                     >
                         <Box sx={{ fontSize: '12px' }}>Пройдено: </Box>
                         <Box>{Math.floor(distanceKm).toLocaleString('ru-RU')} /</Box>
-                        <Box sx={{ fontSize: '12px' }}>{Math.ceil(targetRemainingKm).toLocaleString('ru-RU')} км</Box>
+                        <Box sx={{ fontSize: '12px' }}>{targetDistanceKm} км</Box>
                     </Box>
-                </Box>
-                <Box
-                    sx={{
-                        position: 'absolute',
-                        zIndex: 1,
-                        top: 106,
-                        left: 16,
-                        right: 16,
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        gap: 1,
-                        justifyContent: 'space-between',
-                        color: 'white',
-                        pointerEvents: 'none',
-                    }}
-                >
-                    <Box sx={{ bgcolor: 'rgba(3, 7, 22, 0.78)', borderRadius: 1, px: 1.5, py: 0.75 }}>
-                        До цели без дальнейших ускорений: {daysRemaining} дн. {clockHours} ч. {clockMinutes} мин.
+
+                    <Box
+                        sx={{
+                            display: 'flex',
+                            gap: 1,
+                            alignItems: 'center',
+                        }}
+                    >
+                        <Box sx={{ fontSize: '12px' }}>Осталось: </Box>
+                        <Box>
+                            {daysRemaining} дн. {clockHours} ч. {clockMinutes} мин.
+                        </Box>
                     </Box>
                 </Box>
                 <Button
@@ -557,6 +604,24 @@ export const Moon: React.FC = () => {
                 >
                     Магазин · {coins.toLocaleString('ru-RU')} монет
                 </Button>
+                <Box
+                    sx={{
+                        position: 'absolute',
+                        zIndex: 2,
+                        right: 16,
+                        bottom: 16,
+                        bgcolor: 'rgba(3, 7, 22, 0.78)',
+                        color: 'rgba(206, 220, 255, 0.85)',
+                        borderRadius: 1,
+                        px: 1,
+                        py: 0.5,
+                        fontSize: '11px',
+                        fontVariantNumeric: 'tabular-nums',
+                        pointerEvents: 'none',
+                    }}
+                >
+                    FPS: {fps}
+                </Box>
                 <Dialog open={shopOpen} onClose={() => setShopOpen(false)} fullWidth maxWidth="sm">
                     <DialogTitle>Улучшения ракеты</DialogTitle>
                     <DialogContent>
