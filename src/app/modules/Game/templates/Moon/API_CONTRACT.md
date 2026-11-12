@@ -7,7 +7,7 @@
 Возвращает актуальное состояние после расчёта фонового полёта:
 
 ```json
-{"data":{"distanceKm":1250.5,"incomeDistanceKm":6100,"speedKmh":600,"purchases":{"engine":1,"scroll":0,"income":1},"coins":9,"totalEarnedCoins":12,"spentCoins":3,"started":true,"savedAt":1794131400000,"backgroundDistanceKm":840.4,"kmUntilNextCoin":200}}
+{"data":{"distanceKm":1250.5,"incomeDistanceKm":6100,"speedKmh":600,"purchases":{"engine":1,"scroll":0,"income":1,"time":0,"offline":0},"coins":9,"totalEarnedCoins":12,"spentCoins":3,"started":true,"savedAt":1794131400000,"backgroundDistanceKm":840.4,"kmUntilNextCoin":200}}
 ```
 
 Для нового игрока расстояние, монеты, уровни и фоновый путь равны 0; скорость 300, started=false, savedAt=0, kmUntilNextCoin=500.
@@ -17,7 +17,7 @@ savedAt — Unix timestamp в миллисекундах. coins = totalEarnedCoi
 ## PUT /games/moon
 
 ```json
-{"distanceKm":1250.5,"incomeDistanceKm":6100,"speedKmh":600,"purchases":{"engine":1,"scroll":0,"income":1},"coins":9,"totalEarnedCoins":12,"spentCoins":3,"started":true,"savedAt":1794131400000}
+{"distanceKm":1250.5,"incomeDistanceKm":6100,"speedKmh":600,"purchases":{"engine":1,"scroll":0,"income":1,"time":0,"offline":0},"spentCoins":3,"started":true,"savedAt":1794131400000}
 ```
 
 Ответ 200 — полный объект data того же формата, что у GET; backgroundDistanceKm=0. Пустой ответ/204 не поддерживается. При входе баланс восстанавливается; далее клиент вычисляет totalEarnedCoins=floor(incomeDistanceKm/500), coins=totalEarnedCoins-spentCoins. Ответы сохранений не откатывают более свежий клиентский прогресс.
@@ -31,3 +31,13 @@ PUT используется для старта, периодических с�
 Ошибки: JSON {"message":"...","code":"..."}, статусы 401 (авторизация), 409 (конфликт), 422 (данные/недостаточно монет). При отказе сохранения клиент останавливает локальный полёт и предлагает перезагрузить серверное состояние. Автоматических повторов покупок нет.
 
 Отдельные endpoint покупки/старта пока не согласованы и не вызываются. Если сервер реализует их отдельно, потребуется изменить адаптер.
+
+
+## Новые улучшения (2026-11-12)
+
+`purchases` содержит пять уровней: `engine`, `scroll`, `income`, `time`, `offline`.
+
+- `time` — ускоритель времени. Каждый уровень умножает игровое течение времени на 1.1 (`1.1 ** level`). Сервер обязан применять этот множитель к фоновому расстоянию, доходу и затуханию ускорения. Визуальная скорость сцены и отображаемая скорость на клиенте не меняются.
+- `offline` — длительность учитываемого фонового времени. База — 8 часов, каждый уровень добавляет 8 часов: `(8 + 8 * level) * 3600` секунд реального времени. Сервер обязан ограничивать этим окном период простоя перед расчётом фонового прогресса.
+
+Клиент отправляет оба уровня в `purchases` каждого PUT. Ответы GET/PUT должны возвращать их. Для совместимости со старым сервером отсутствующие `time`/`offline` на клиенте читаются как 0, но тогда эффект улучшений не сохраняется между запросами.

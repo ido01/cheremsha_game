@@ -26,6 +26,7 @@ beforeEach(() => {
             started: false,
             savedAt: 0,
             backgroundDistanceKm: 0,
+            backgroundCoins: 0,
         },
     })
 })
@@ -54,6 +55,23 @@ test('arrival clamps distance and earnings, stopping the rocket', () => {
     expect(next.speedKmh).toBe(0)
 })
 
+test('time upgrade accelerates distance and income without changing displayed speed', () => {
+    const state = flight()
+    state.purchases.time = 1
+    const next = advanceState(state, state.savedAt + 3600000)
+    expect(next.distanceKm).toBeCloseTo(330)
+    expect(next.incomeDistance).toBeCloseTo(330)
+    expect(next.speedKmh).toBe(300)
+})
+
+test('offline upgrade extends the counted background time window', () => {
+    const state = flight()
+    const elapsed = state.savedAt + 100 * 3600000
+    expect(advanceState(state, elapsed).distanceKm).toBe(300 * 8)
+    state.purchases.offline = 1
+    expect(advanceState(state, elapsed).distanceKm).toBe(300 * 16)
+})
+
 test('GET restores server balance and background distance', async () => {
     ;(request as jest.Mock).mockResolvedValue({
         data: {
@@ -62,6 +80,7 @@ test('GET restores server balance and background distance', async () => {
             totalEarnedCoins: 10,
             spentCoins: 1,
             backgroundDistanceKm: 300,
+            backgroundCoins: 3,
             kmUntilNextCoin: 250,
         },
     })
@@ -69,6 +88,7 @@ test('GET restores server balance and background distance', async () => {
     expect(request).toHaveBeenCalledWith('games/moon', expect.objectContaining({ method: 'GET', timeout: 15_000 }))
     expect(response.state.coins).toBe(9)
     expect(response.backgroundDistanceKm).toBe(300)
+    expect(response.backgroundCoins).toBe(3)
     expect(response.state.incomeDistance).toBe(5250)
 })
 
@@ -91,6 +111,7 @@ test('PUT saves the current contract without client-calculated balance', async (
     expect(config.data).not.toHaveProperty('coins')
     expect(config.data).not.toHaveProperty('totalEarnedCoins')
     expect(config.data.purchases).not.toHaveProperty('spent')
+    expect(config.data.purchases).toMatchObject({ time: 0, offline: 0 })
 })
 
 test('PUT keeps only the latest snapshot while a save is in flight', async () => {
@@ -105,7 +126,7 @@ test('PUT keeps only the latest snapshot while a save is in flight', async () =>
     ;(request as jest.Mock).mockImplementationOnce(() => firstRequest).mockImplementationOnce(() => secondRequest)
 
     const response = (distanceKm: number) => ({
-        data: { ...flight(), distanceKm, backgroundDistanceKm: 0 },
+        data: { ...flight(), distanceKm, backgroundDistanceKm: 0, backgroundCoins: 0 },
     })
     const firstSave = moonApi.save({ ...flight(), distanceKm: 1 })
     const secondSave = moonApi.save({ ...flight(), distanceKm: 2 })
@@ -127,7 +148,7 @@ test('PUT keeps only the latest snapshot while a save is in flight', async () =>
 
 test('PUT continues with the latest snapshot after a failed save', async () => {
     ;(request as jest.Mock).mockRejectedValueOnce(new Error('timeout')).mockResolvedValueOnce({
-        data: { ...flight(), distanceKm: 2, backgroundDistanceKm: 0 },
+        data: { ...flight(), distanceKm: 2, backgroundDistanceKm: 0, backgroundCoins: 0 },
     })
 
     const firstSave = moonApi.save({ ...flight(), distanceKm: 1 })

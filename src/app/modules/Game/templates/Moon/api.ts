@@ -1,6 +1,14 @@
 import { request } from 'utils/request'
 
-import { INITIAL_PURCHASES, INITIAL_SPEED_KMH, KM_PER_COIN, ROUTE_DISTANCE_KM } from './economy'
+import {
+    INITIAL_PURCHASES,
+    INITIAL_SPEED_KMH,
+    KM_PER_COIN,
+    offlineProgressSeconds,
+    ROUTE_DISTANCE_KM,
+    timeSpeedMultiplier,
+    UPGRADE_KINDS,
+} from './economy'
 
 export const BOOST_DECAY_PER_SECOND = 1.5
 
@@ -20,11 +28,17 @@ export interface FlightState {
 export interface FlightResponse {
     state: FlightState
     backgroundDistanceKm: number
+    backgroundCoins: number
 }
 
 export function advanceState(state: FlightState, now: number): FlightState {
     if (!state.started) return { ...state, savedAt: now }
-    const seconds = Math.max(0, now - state.savedAt) / 1000
+    const realSeconds = Math.max(0, now - state.savedAt) / 1000
+    // Offline progress only counts the purchased time window, then the game
+    // clock multiplier increases the distance and earnings during that window.
+    const seconds =
+        Math.min(realSeconds, offlineProgressSeconds(state.purchases.offline)) *
+        timeSpeedMultiplier(state.purchases.time)
     const baseSpeed = INITIAL_SPEED_KMH * (1 + state.purchases.engine)
     const extra = Math.max(0, state.speedKmh - baseSpeed)
     const decay = Math.exp(-BOOST_DECAY_PER_SECOND * seconds)
@@ -56,9 +70,17 @@ interface ApiResponse {
         spentCoins: number
         savedAt: number
         backgroundDistanceKm: number
+        backgroundCoins: number
         started: boolean
         kmUntilNextCoin?: number
-        purchases: { [key: string]: number; engine: number; scroll: number; income: number }
+        purchases: {
+            [key: string]: number | undefined
+            engine: number
+            scroll: number
+            income: number
+            time?: number
+            offline?: number
+        }
     }
 }
 function parseResponse(response: ApiResponse): FlightResponse {
@@ -72,14 +94,19 @@ function parseResponse(response: ApiResponse): FlightResponse {
         'spentCoins',
         'savedAt',
         'backgroundDistanceKm',
+        'backgroundCoins',
     ]
     const invalid = numericFields.filter((key) => {
         const value = data[key]
         return typeof value !== 'number' || !Number.isFinite(value) || value < 0
     })
     if (typeof data.started !== 'boolean') invalid.push('started')
-    for (const kind of ['engine', 'scroll', 'income']) {
-        if (!Number.isSafeInteger(data.purchases?.[kind]) || data.purchases[kind] < 0) {
+    for (const kind of UPGRADE_KINDS) {
+        const value = data.purchases?.[kind]
+        // Older server responses do not know the new upgrades yet; treat the
+        // missing levels as zero instead of rejecting the whole state.
+        if (value === undefined && (kind === 'time' || kind === 'offline')) continue
+        if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
             invalid.push(`purchases.${kind}`)
         }
     }
@@ -101,11 +128,18 @@ function parseResponse(response: ApiResponse): FlightResponse {
             typeof data.incomeDistanceKm === 'number'
                 ? data.incomeDistanceKm
                 : data.totalEarnedCoins * KM_PER_COIN + fraction,
-        purchases: { ...data.purchases, spent: data.spentCoins },
+        purchases: {
+            engine: data.purchases.engine,
+            scroll: data.purchases.scroll,
+            income: data.purchases.income,
+            time: data.purchases.time ?? 0,
+            offline: data.purchases.offline ?? 0,
+            spent: data.spentCoins,
+        },
         started: data.started,
         savedAt: data.savedAt,
     }
-    return { state, backgroundDistanceKm: data.backgroundDistanceKm }
+    return { state, backgroundDistanceKm: data.backgroundDistanceKm, backgroundCoins: data.backgroundCoins }
 }
 const MOON_REQUEST_TIMEOUT_MS = 15_000
 
@@ -124,6 +158,7 @@ async function saveState(state: FlightState): Promise<FlightResponse> {
         await request('games/moon', {
             method: 'PUT',
             timeout: MOON_REQUEST_TIMEOUT_MS,
+            skipErrorNotification: true,
             data: {
                 distanceKm: state.distanceKm,
                 incomeDistanceKm: state.incomeDistance,
@@ -132,6 +167,8 @@ async function saveState(state: FlightState): Promise<FlightResponse> {
                     engine: state.purchases.engine,
                     scroll: state.purchases.scroll,
                     income: state.purchases.income,
+                    time: state.purchases.time,
+                    offline: state.purchases.offline,
                 },
                 spentCoins: state.purchases.spent,
                 started: state.started,
@@ -176,7 +213,14 @@ function enqueueSave(state: FlightState): Promise<FlightResponse> {
 
 export const moonApi = {
     async load(signal?: AbortSignal): Promise<FlightResponse> {
-        return parseResponse(await request('games/moon', { method: 'GET', signal, timeout: MOON_REQUEST_TIMEOUT_MS }))
+        return parseResponse(
+            await request('games/moon', {
+                method: 'GET',
+                signal,
+                timeout: MOON_REQUEST_TIMEOUT_MS,
+                skipErrorNotification: true,
+            })
+        )
     },
     async save(state: FlightState): Promise<FlightResponse> {
         return enqueueSave(state)

@@ -1,3 +1,5 @@
+import AvTimerIcon from '@mui/icons-material/AvTimer'
+import BedtimeIcon from '@mui/icons-material/Bedtime'
 import CloseIcon from '@mui/icons-material/Close'
 import ElectricBoltIcon from '@mui/icons-material/ElectricBolt'
 import MonetizationOnIcon from '@mui/icons-material/MonetizationOn'
@@ -23,8 +25,10 @@ import { DESTINATIONS, getDestination } from './destinations'
 import {
     INITIAL_PURCHASES,
     INITIAL_SPEED_KMH,
+    offlineProgressSeconds,
     ROUTE_DISTANCE_KM,
     SCROLL_SPEED_GAIN,
+    timeSpeedMultiplier,
     Upgrade,
     UPGRADE_KINDS,
     upgradePrice,
@@ -55,6 +59,21 @@ const coinPop = keyframes`
 
 const MOON_ASSETS = `${process.env.PUBLIC_URL}/assets/space/moon`
 const COIN_IMAGE = `url(${process.env.PUBLIC_URL}/assets/moon/coin-128.png)`
+
+function upgradeEffectHint(kind: Upgrade, level: number): string {
+    switch (kind) {
+        case 'engine':
+            return `Скорость полёта ${Math.round(INITIAL_SPEED_KMH * (1 + level)).toLocaleString('ru-RU')} км/ч`
+        case 'scroll':
+            return `Множитель скролла ×${(1 + level).toLocaleString('ru-RU')}`
+        case 'income':
+            return `Множитель дохода ×${(1 + level).toLocaleString('ru-RU')}`
+        case 'time':
+            return `Скорость времени ×${timeSpeedMultiplier(level).toFixed(2)}`
+        case 'offline':
+            return `Учитывается ${Math.round(offlineProgressSeconds(level) / 3600)} ч в фоне`
+    }
+}
 
 interface MoonImages {
     earth: HTMLImageElement
@@ -291,6 +310,7 @@ export const Moon: React.FC = () => {
     const purchasesRef = useRef(purchases)
     const incomeDistanceRef = useRef(0)
     const distanceRef = useRef(0)
+    const visualDistanceRef = useRef(0)
     const speedRef = useRef(INITIAL_SPEED_KMH)
     const lastUpdateRef = useRef<number | null>(null)
     const boostSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -302,13 +322,15 @@ export const Moon: React.FC = () => {
     const imagesRef = useRef<MoonImages | null>(null)
 
     const advanceFlight = (time: number) => {
-        const seconds = Math.max(0, (time - (lastUpdateRef.current ?? time)) / 1000)
+        const realSeconds = Math.max(0, (time - (lastUpdateRef.current ?? time)) / 1000)
         lastUpdateRef.current = time
         if (!runningRef.current) return
         if (distanceRef.current >= ROUTE_DISTANCE_KM) {
             speedRef.current = 0
             return
         }
+        const timeMultiplier = timeSpeedMultiplier(purchasesRef.current.time)
+        const seconds = realSeconds * timeMultiplier
         const baseSpeed = INITIAL_SPEED_KMH * (1 + purchasesRef.current.engine)
         const extraSpeed = speedRef.current - baseSpeed
         const decay = Math.exp(-BOOST_DECAY_PER_SECOND * seconds)
@@ -317,7 +339,11 @@ export const Moon: React.FC = () => {
             ROUTE_DISTANCE_KM,
             distanceRef.current + (baseSpeed * seconds + (extraSpeed * (1 - decay)) / BOOST_DECAY_PER_SECOND) / 3600
         )
-        incomeDistanceRef.current += (distanceRef.current - previousDistance) * (1 + purchasesRef.current.income)
+        const travelled = distanceRef.current - previousDistance
+        // The accelerated clock only affects progress; the rendered scene keeps
+        // the speed it had before the upgrade.
+        visualDistanceRef.current += travelled / timeMultiplier
+        incomeDistanceRef.current += travelled * (1 + purchasesRef.current.income)
         speedRef.current = distanceRef.current >= ROUTE_DISTANCE_KM ? 0 : baseSpeed + extraSpeed * decay
     }
 
@@ -395,6 +421,7 @@ export const Moon: React.FC = () => {
                 if (cancelled) return
                 const state = response.state
                 distanceRef.current = state.distanceKm
+                visualDistanceRef.current = state.distanceKm
                 incomeDistanceRef.current = state.incomeDistance
                 speedRef.current = state.speedKmh
                 boostActiveRef.current = state.speedKmh > INITIAL_SPEED_KMH * (1 + state.purchases.engine)
@@ -503,7 +530,7 @@ export const Moon: React.FC = () => {
                 viewportHeight,
                 stars,
                 images,
-                distanceRef.current,
+                visualDistanceRef.current,
                 time,
                 boostSpeedKmh,
                 fireOpacity
@@ -628,7 +655,7 @@ export const Moon: React.FC = () => {
             if (boostSaveTimerRef.current !== null) clearTimeout(boostSaveTimerRef.current)
             canvas.removeEventListener('wheel', handleWheel)
         }
-    }, [])
+    }, [loading])
 
     useEffect(() => {
         const previous = previousCoinsRef.current
@@ -639,10 +666,14 @@ export const Moon: React.FC = () => {
     }, [coins])
 
     const destination = getDestination(distanceKm)
-
-    const targetDistanceKm = useMemo(() => {
-        return Math.ceil(Math.max(0, destination.distanceKm)).toLocaleString('ru-RU')
-    }, [destination?.distanceKm])
+    const destinationIndex = DESTINATIONS.indexOf(destination)
+    const legStartKm = destinationIndex > 0 ? DESTINATIONS[destinationIndex - 1].distanceKm : 0
+    const legProgress = Math.min(
+        1,
+        Math.max(0, (distanceKm - legStartKm) / Math.max(1, destination.distanceKm - legStartKm))
+    )
+    const goalImage = destination.image ? `${process.env.PUBLIC_URL}/assets/space/moon/${destination.image}` : null
+    const earthImage = `${process.env.PUBLIC_URL}/assets/space/moon/earth.png`
 
     const canBuyUpgrade = useMemo(
         () => distanceKm < ROUTE_DISTANCE_KM && UPGRADE_KINDS.some((kind) => coins >= upgradePrice(purchases[kind])),
@@ -650,12 +681,8 @@ export const Moon: React.FC = () => {
     )
 
     const targetRemainingKm = Math.max(0, destination.distanceKm - distanceKm)
-    // Calculate from total distance so fractional kilometres and multiple
-    // reward thresholds crossed in a single frame are never lost.
-    const hoursRemaining = speedKmh > 0 ? targetRemainingKm / speedKmh : 0
-    const daysRemaining = Math.floor(hoursRemaining / 24)
-    const clockHours = Math.floor(hoursRemaining % 24)
-    const clockMinutes = Math.floor((hoursRemaining % 1) * 60)
+    const travelledDistanceLabel = `${Math.floor(distanceKm).toLocaleString('ru-RU')} км`
+    const remainingDistanceLabel = `${Math.ceil(targetRemainingKm).toLocaleString('ru-RU')} км`
 
     return (
         <Box
@@ -671,33 +698,90 @@ export const Moon: React.FC = () => {
                 overflow: 'hidden',
             }}
         >
-            <Dialog open={loading || welcome !== null || Boolean(error)}>
+            <Dialog open={welcome !== null || Boolean(error)}>
                 <DialogTitle>
-                    {loading
-                        ? 'Загрузка полёта…'
-                        : welcome?.state.started
-                        ? 'С возвращением!'
-                        : 'Путешествие по Солнечной системе'}
+                    <Typography variant="h4">
+                        {error ? 'Упс!' : welcome?.state.started ? 'С возвращением!' : 'Moon'}
+                    </Typography>
                 </DialogTitle>
                 <DialogContent>
                     {error ? (
-                        <Typography color="error">{error}</Typography>
+                        <>
+                            <Typography variant="body1">Что-то пошло не так :(</Typography>
+                            <Typography>И нам очень жаль! Повторите загрузку с надеждой на иной исход.</Typography>
+                        </>
                     ) : (
                         welcome && (
-                            <Typography>
-                                {welcome.state.started
-                                    ? `За время отсутствия ракета пролетела ${welcome.backgroundDistanceKm.toLocaleString(
-                                          'ru-RU',
-                                          { maximumFractionDigits: 2 }
-                                      )} км. Монеты за этот путь уже начислены.`
-                                    : 'Первая цель — Луна, затем планеты и Солнце. Начальная скорость — 300 км/ч. Ускоряйтесь скроллом, зарабатывайте монеты и улучшайте ракету. После старта полёт продолжается даже когда вы закрываете игру.'}
-                            </Typography>
+                            <>
+                                {!welcome.state.started && (
+                                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                                        <Typography variant="body3">Готовы долететь до Луны?</Typography>
+                                        <Typography variant="body3">
+                                            Стартуем с 300 км/ч. Ускоряемся скроллом и улучшениями в магазине.
+                                        </Typography>
+                                        <Typography variant="body3">
+                                            Полет продолжится даже после выхода из игры.
+                                        </Typography>
+                                    </Box>
+                                )}
+                                {welcome.state.started && (
+                                    <>
+                                        <Typography variant="body3">Пока вас не было, автопилот пролетел:</Typography>
+                                        <Typography variant="h6">{`${welcome.backgroundDistanceKm.toLocaleString(
+                                            'ru-RU',
+                                            {
+                                                maximumFractionDigits: 2,
+                                            }
+                                        )} км`}</Typography>
+                                        {welcome.backgroundCoins > 0 && (
+                                            <Box
+                                                sx={{
+                                                    mt: 1,
+                                                }}
+                                            >
+                                                <Typography variant="body3">Вы заработали:</Typography>
+                                                <Box
+                                                    sx={{
+                                                        zIndex: 1,
+                                                        display: 'flex',
+                                                        gap: '4px',
+                                                        alignItems: 'center',
+                                                    }}
+                                                >
+                                                    <Box
+                                                        sx={{ color: '#df813c', fontWeight: 'bold', fontSize: '24px' }}
+                                                    >
+                                                        {coins.toLocaleString('ru-RU')}
+                                                    </Box>
+                                                    <Box
+                                                        key={coinPopKey}
+                                                        sx={{
+                                                            height: `${32}px`,
+                                                            width: `${32}px`,
+                                                            backgroundImage: COIN_IMAGE,
+                                                            backgroundSize: 'cover',
+                                                            transformOrigin: 'center',
+                                                            animation:
+                                                                coinPopKey > 0
+                                                                    ? `${coinPop} ${COIN_POP_DURATION_MS}ms ease-out`
+                                                                    : 'none',
+                                                        }}
+                                                    ></Box>
+                                                </Box>
+                                            </Box>
+                                        )}
+                                    </>
+                                )}
+                            </>
                         )
                     )}
                 </DialogContent>
                 <DialogActions>
                     {welcome && !error && (
                         <Button
+                            variant="contained"
+                            color={welcome.state.started ? 'warning' : 'success'}
+                            sx={{ py: 1, width: '100%' }}
                             onClick={() => {
                                 if (!runningRef.current) {
                                     lastUpdateRef.current = performance.now()
@@ -711,7 +795,16 @@ export const Moon: React.FC = () => {
                             {welcome.state.started ? 'Продолжить' : 'Старт'}
                         </Button>
                     )}
-                    {error && <Button onClick={() => window.location.reload()}>Повторить загрузку</Button>}
+                    {error && (
+                        <Button
+                            variant="contained"
+                            color="error"
+                            sx={{ py: 0, width: '100%' }}
+                            onClick={() => window.location.reload()}
+                        >
+                            Повторить загрузку
+                        </Button>
+                    )}
                 </DialogActions>
             </Dialog>
             <Paper
@@ -782,47 +875,6 @@ export const Moon: React.FC = () => {
                         <Box sx={{ fontSize: '11px', lineHeight: '0px' }}>км/ч</Box>
                     </Box>
                 </Box>
-                <Box
-                    sx={{
-                        position: 'absolute',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'flex-end',
-                        zIndex: 1,
-                        top: 16,
-                        right: 16,
-                        bgcolor: 'rgba(3, 7, 22, 0.78)',
-                        color: 'white',
-                        borderRadius: 1,
-                        px: 1.5,
-                        py: 0.75,
-                    }}
-                >
-                    <Box
-                        sx={{
-                            display: 'flex',
-                            gap: 1,
-                            alignItems: 'center',
-                        }}
-                    >
-                        <Box sx={{ fontSize: '12px' }}>Пройдено: </Box>
-                        <Box>{Math.floor(distanceKm).toLocaleString('ru-RU')} /</Box>
-                        <Box sx={{ fontSize: '12px' }}>{targetDistanceKm} км</Box>
-                    </Box>
-
-                    <Box
-                        sx={{
-                            display: 'flex',
-                            gap: 1,
-                            alignItems: 'center',
-                        }}
-                    >
-                        <Box sx={{ fontSize: '12px' }}>Осталось: </Box>
-                        <Box>
-                            {daysRemaining} дн. {clockHours} ч. {clockMinutes} мин.
-                        </Box>
-                    </Box>
-                </Box>
                 <IconButton
                     size="large"
                     onClick={() => setShopOpen(true)}
@@ -852,7 +904,7 @@ export const Moon: React.FC = () => {
                     sx={{
                         position: 'absolute',
                         zIndex: 2,
-                        right: 16,
+                        right: 40,
                         bottom: 16,
                         bgcolor: 'rgba(3, 7, 22, 0.78)',
                         color: 'rgba(206, 220, 255, 0.85)',
@@ -916,6 +968,7 @@ export const Moon: React.FC = () => {
                         <Box
                             sx={{
                                 display: 'flex',
+                                flexDirection: 'column',
                                 gap: 2,
                                 mt: 2,
                             }}
@@ -923,38 +976,122 @@ export const Moon: React.FC = () => {
                             {UPGRADE_KINDS.map((kind) => {
                                 const level = purchases[kind]
                                 const price = upgradePrice(level)
+                                const effectHint = upgradeEffectHint(kind, level)
                                 return (
                                     <Box
                                         key={kind}
                                         sx={{
                                             border: coins < price ? '2px solid #90A4AE' : '2px solid #df813c',
-                                            borderRadius: '8px',
+                                            borderRadius: '16px',
                                             cursor: coins < price ? 'default' : 'pointer',
-                                            p: 1,
                                             flex: 1,
                                             display: 'flex',
                                             gap: 1,
-                                            flexDirection: 'column',
+                                            px: 1,
+                                            flexDirection: 'row',
                                             alignItems: 'center',
+                                            justifyContent: 'space-between',
                                         }}
                                         onClick={() => buyUpgrade(kind)}
                                     >
-                                        {kind === 'engine' && (
-                                            <SpeedIcon
-                                                sx={{ fontSize: '48px', color: coins < price ? '#90A4AE' : '#df813c' }}
-                                            />
-                                        )}
-                                        {kind === 'scroll' && (
-                                            <ElectricBoltIcon
-                                                sx={{ fontSize: '48px', color: coins < price ? '#90A4AE' : '#df813c' }}
-                                            />
-                                        )}
-                                        {kind === 'income' && (
-                                            <MonetizationOnIcon
-                                                sx={{ fontSize: '48px', color: coins < price ? '#90A4AE' : '#df813c' }}
-                                            />
-                                        )}
-                                        <Typography variant="h6">{level}</Typography>
+                                        <Box
+                                            sx={{
+                                                display: 'flex',
+                                                gap: 1,
+                                                alignItems: 'center',
+                                            }}
+                                        >
+                                            {kind === 'engine' && (
+                                                <SpeedIcon
+                                                    sx={{
+                                                        fontSize: '48px',
+                                                        color: coins < price ? '#90A4AE' : '#df813c',
+                                                    }}
+                                                />
+                                            )}
+                                            {kind === 'scroll' && (
+                                                <ElectricBoltIcon
+                                                    sx={{
+                                                        fontSize: '48px',
+                                                        color: coins < price ? '#90A4AE' : '#df813c',
+                                                    }}
+                                                />
+                                            )}
+                                            {kind === 'income' && (
+                                                <MonetizationOnIcon
+                                                    sx={{
+                                                        fontSize: '48px',
+                                                        color: coins < price ? '#90A4AE' : '#df813c',
+                                                    }}
+                                                />
+                                            )}
+                                            {kind === 'time' && (
+                                                <AvTimerIcon
+                                                    sx={{
+                                                        fontSize: '48px',
+                                                        color: coins < price ? '#90A4AE' : '#df813c',
+                                                    }}
+                                                />
+                                            )}
+                                            {kind === 'offline' && (
+                                                <BedtimeIcon
+                                                    sx={{
+                                                        fontSize: '48px',
+                                                        color: coins < price ? '#90A4AE' : '#df813c',
+                                                    }}
+                                                />
+                                            )}
+                                            <Box
+                                                sx={{
+                                                    display: 'flex',
+                                                    flexDirection: 'column',
+                                                    gap: 0,
+                                                }}
+                                            >
+                                                {kind === 'engine' && (
+                                                    <Typography variant="body3" sx={{ fontWeight: 500 }}>
+                                                        Первоначальная скорость полета
+                                                    </Typography>
+                                                )}
+                                                {kind === 'scroll' && (
+                                                    <Typography variant="body3" sx={{ fontWeight: 500 }}>
+                                                        Ускорение при скролле
+                                                    </Typography>
+                                                )}
+                                                {kind === 'income' && (
+                                                    <Typography variant="body3" sx={{ fontWeight: 500 }}>
+                                                        Скорость набора монет
+                                                    </Typography>
+                                                )}
+                                                {kind === 'time' && (
+                                                    <Typography variant="body3" sx={{ fontWeight: 500 }}>
+                                                        Ускоритель времени
+                                                    </Typography>
+                                                )}
+                                                {kind === 'offline' && (
+                                                    <Typography variant="body3" sx={{ fontWeight: 500 }}>
+                                                        Фоновый прогресс
+                                                    </Typography>
+                                                )}
+                                                <Box
+                                                    sx={{
+                                                        display: 'flex',
+                                                        gap: 0.5,
+                                                        alignItems: 'center',
+                                                    }}
+                                                >
+                                                    <Typography variant="body3" sx={{ fontWeight: 100 }}>
+                                                        Уровень:
+                                                    </Typography>
+                                                    <Typography variant="h6" sx={{ lineHeight: '12px' }}>
+                                                        {level}
+                                                    </Typography>
+                                                </Box>
+                                                <Typography variant="body3" sx={{ fontWeight: 100, fontSize: '11px' }}>
+                                                    {effectHint}
+                                                </Typography>
+                                            </Box>
+                                        </Box>
 
                                         <Button
                                             variant="contained"
@@ -975,6 +1112,129 @@ export const Moon: React.FC = () => {
                     aria-label="Путь ракеты по Солнечной системе"
                     style={{ display: 'block', width: '100%', height: '100%' }}
                 />
+                <Box
+                    role="progressbar"
+                    aria-label={`Прогресс до ${destination.name}`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(legProgress * 100)}
+                    sx={{
+                        position: 'absolute',
+                        top: 16,
+                        right: 16,
+                        bottom: 16,
+                        width: 16,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        zIndex: 2,
+                        pointerEvents: 'none',
+                    }}
+                >
+                    <Box
+                        sx={{
+                            position: 'absolute',
+                            top: 0,
+                            right: 'calc(100% + 8px)',
+                            height: 16,
+                            display: 'flex',
+                            alignItems: 'center',
+                            color: '#fff',
+                            fontSize: '11px',
+                            fontWeight: 600,
+                            lineHeight: 1,
+                            whiteSpace: 'nowrap',
+                            fontVariantNumeric: 'tabular-nums',
+                            textShadow: '0 1px 3px rgba(0, 0, 0, 0.9)',
+                        }}
+                    >
+                        {remainingDistanceLabel}
+                    </Box>
+                    {goalImage ? (
+                        <Box
+                            component="img"
+                            src={goalImage}
+                            alt={destination.name}
+                            sx={{ display: 'block', width: 16, height: 16, objectFit: 'contain' }}
+                        />
+                    ) : (
+                        <Box
+                            title={destination.name}
+                            sx={{
+                                width: 16,
+                                height: 16,
+                                borderRadius: '50%',
+                                background: 'radial-gradient(circle, #fff6c0 0%, #ffb300 55%, #ff6f00 100%)',
+                                boxShadow: '0 0 6px rgba(255, 193, 7, 0.9)',
+                            }}
+                        />
+                    )}
+                    <Box
+                        sx={{
+                            position: 'relative',
+                            width: '1px',
+                            flex: 1,
+                            my: '6px',
+                            bgcolor: 'rgba(255, 255, 255, 0.28)',
+                            borderRadius: '1px',
+                        }}
+                    >
+                        <Box
+                            sx={{
+                                position: 'absolute',
+                                left: 0,
+                                bottom: 0,
+                                width: '100%',
+                                height: `${legProgress * 100}%`,
+                                bgcolor: '#4fc3f7',
+                                borderRadius: '1px',
+                                transition: 'height 100ms linear',
+                                willChange: 'height',
+                            }}
+                        />
+                        <Box
+                            sx={{
+                                position: 'absolute',
+                                left: '50%',
+                                bottom: `${legProgress * 100}%`,
+                                width: 0,
+                                height: 0,
+                                borderTop: '5px solid transparent',
+                                borderBottom: '5px solid transparent',
+                                borderLeft: '9px solid #03a9f4',
+                                transform: 'translate(-100%, 50%)',
+                                filter: 'drop-shadow(0 0 3px rgba(3, 169, 244, 0.9))',
+                                transition: 'bottom 100ms linear',
+                                willChange: 'bottom',
+                            }}
+                        />
+                        <Box
+                            sx={{
+                                position: 'absolute',
+                                right: 16,
+                                bottom: `${legProgress * 100}%`,
+                                transform: 'translateY(50%)',
+                                color: '#fff',
+                                fontSize: '11px',
+                                fontWeight: 600,
+                                lineHeight: 1,
+                                whiteSpace: 'nowrap',
+                                fontVariantNumeric: 'tabular-nums',
+                                textShadow: '0 1px 3px rgba(0, 0, 0, 0.9)',
+                                transition: 'bottom 100ms linear',
+                                willChange: 'bottom',
+                            }}
+                        >
+                            {travelledDistanceLabel}
+                        </Box>
+                    </Box>
+                    <Box
+                        component="img"
+                        src={earthImage}
+                        alt="Земля"
+                        sx={{ display: 'block', width: 16, height: 16, objectFit: 'contain' }}
+                    />
+                </Box>
             </Paper>
         </Box>
     )
