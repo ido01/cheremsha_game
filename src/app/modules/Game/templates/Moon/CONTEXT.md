@@ -145,3 +145,9 @@
 - `components/` — `CoinBalance`, `WelcomeDialog`, `SpeedIndicator`, `ShopButton`, `ShopDialog`, `UpgradeCard`, `FpsBadge`, `FlightProgress`.
 - В `economy.ts` добавлен общий тип `Purchases`.
 - Поведение сохранено; добавлены 3 теста на `advanceFlightStep`. Всего 15 тестов Moon, `yarn lint` и `yarn build` проходят.
+
+## Фикс 2026-11-12: деградация FPS из-за CSSOM
+
+- Причина падения FPS после долгой открытой вкладки: `FlightProgress` передавал меняющиеся `height`/`bottom` в MUI `sx`. HUD обновляется 10 раз в секунду, а Emotion на каждое новое значение создавал отдельное CSS-правило; за 20 минут накапливались десятки тысяч правил.
+- Динамические `height`/`bottom` перенесены в обычный `style`; статические стили остались в `sx`. Это не меняет визуальное поведение и не даёт CSSOM расти.
+- После изменения проходят `yarn lint` и `yarn build`.

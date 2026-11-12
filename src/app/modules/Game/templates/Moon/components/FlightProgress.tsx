@@ -88,18 +88,17 @@ export const FlightProgress: React.FC<FlightProgressProps> = ({ distanceKm }) =>
                         left: 0,
                         bottom: 0,
                         width: '100%',
-                        height: `${legProgress * 100}%`,
                         bgcolor: '#4fc3f7',
                         borderRadius: '1px',
                         transition: 'height 100ms linear',
                         willChange: 'height',
                     }}
+                    style={{ height: `${legProgress * 100}%` }}
                 />
                 <Box
                     sx={{
                         position: 'absolute',
                         left: '50%',
-                        bottom: `${legProgress * 100}%`,
                         width: 0,
                         height: 0,
                         borderTop: '5px solid transparent',
@@ -110,12 +109,12 @@ export const FlightProgress: React.FC<FlightProgressProps> = ({ distanceKm }) =>
                         transition: 'bottom 100ms linear',
                         willChange: 'bottom',
                     }}
+                    style={{ bottom: `${legProgress * 100}%` }}
                 />
                 <Box
                     sx={{
                         position: 'absolute',
                         right: 16,
-                        bottom: `${legProgress * 100}%`,
                         transform: 'translateY(50%)',
                         color: '#fff',
                         fontSize: '11px',
@@ -127,6 +126,7 @@ export const FlightProgress: React.FC<FlightProgressProps> = ({ distanceKm }) =>
                         transition: 'bottom 100ms linear',
                         willChange: 'bottom',
                     }}
+                    style={{ bottom: `${legProgress * 100}%` }}
                 >
                     {travelledDistanceLabel}
                 </Box>
