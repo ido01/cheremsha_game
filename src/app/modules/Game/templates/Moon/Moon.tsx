@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { CoinBalance } from './components/CoinBalance'
 import { FlightProgress } from './components/FlightProgress'
 import { GameMenuButton } from './components/GameMenuButton'
+import { GoalReachedDialog } from './components/GoalReachedDialog'
 import { LeaderboardDialog } from './components/LeaderboardDialog'
 import { ShopButton } from './components/ShopButton'
 import { ShopDialog } from './components/ShopDialog'
@@ -73,6 +74,7 @@ export const Moon: React.FC = () => {
                 onContinue={game.startFlight}
                 onReload={() => window.location.reload()}
             />
+            <GoalReachedDialog celebration={game.goalCelebration} onContinue={game.dismissGoalCelebration} />
             <Paper
                 square
                 sx={{

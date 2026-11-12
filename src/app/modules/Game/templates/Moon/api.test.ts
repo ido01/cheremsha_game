@@ -1,6 +1,7 @@
 import { request } from 'utils/request'
 
 import { advanceState, FlightState, moonApi } from './api'
+import { DESTINATIONS } from './destinations'
 import { INITIAL_PURCHASES, ROUTE_DISTANCE_KM } from './economy'
 
 jest.mock('utils/request', () => ({ request: jest.fn() }))
@@ -14,6 +15,7 @@ const flight = (): FlightState => ({
     spentCoins: 0,
     purchases: { ...INITIAL_PURCHASES },
     started: true,
+    lastCelebratedGoalIndex: -1,
     savedAt: 1000,
 })
 
@@ -92,6 +94,50 @@ test('GET restores server balance and background distance', async () => {
     expect(response.state.incomeDistance).toBe(5250)
 })
 
+test('GET reads lastCelebratedGoalIndex and clamps it to goals already reached', async () => {
+    ;(request as jest.Mock).mockResolvedValue({
+        data: {
+            ...flight(),
+            distanceKm: DESTINATIONS[0].distanceKm,
+            lastCelebratedGoalIndex: 8,
+            backgroundDistanceKm: 0,
+            backgroundCoins: 0,
+        },
+    })
+
+    const response = await moonApi.load()
+
+    expect(response.state.lastCelebratedGoalIndex).toBe(0)
+})
+
+test('GET keeps an explicit -1 so unacknowledged goals are shown', async () => {
+    ;(request as jest.Mock).mockResolvedValue({
+        data: {
+            ...flight(),
+            distanceKm: DESTINATIONS[1].distanceKm,
+            lastCelebratedGoalIndex: -1,
+            backgroundDistanceKm: DESTINATIONS[1].distanceKm,
+            backgroundCoins: 0,
+        },
+    })
+
+    const response = await moonApi.load()
+
+    expect(response.state.lastCelebratedGoalIndex).toBe(-1)
+})
+
+test('GET assumes passed goals are celebrated when an older server omits the field', async () => {
+    const legacy = { ...flight(), distanceKm: DESTINATIONS[0].distanceKm } as Record<string, unknown>
+    delete legacy.lastCelebratedGoalIndex
+    ;(request as jest.Mock).mockResolvedValue({
+        data: { ...legacy, backgroundDistanceKm: 0, backgroundCoins: 0 },
+    })
+
+    const response = await moonApi.load()
+
+    expect(response.state.lastCelebratedGoalIndex).toBe(0)
+})
+
 test('GET reports missing response fields', async () => {
     ;(request as jest.Mock).mockResolvedValue({ data: { started: false } })
     await expect(moonApi.load()).rejects.toThrow('coins')
@@ -127,6 +173,7 @@ test('PUT saves the current contract without client-calculated balance', async (
     const state = flight()
     state.incomeDistance = 12.5
     state.purchases.spent = 3
+    state.lastCelebratedGoalIndex = 2
     await moonApi.save(state)
     const [path, config] = (request as jest.Mock).mock.calls[0]
     expect(path).toBe('games/moon')
@@ -134,6 +181,7 @@ test('PUT saves the current contract without client-calculated balance', async (
     expect(config.timeout).toBe(15_000)
     expect(config.data.incomeDistanceKm).toBe(state.incomeDistance)
     expect(config.data.spentCoins).toBe(state.purchases.spent)
+    expect(config.data.lastCelebratedGoalIndex).toBe(2)
     expect(config.data).not.toHaveProperty('coins')
     expect(config.data).not.toHaveProperty('totalEarnedCoins')
     expect(config.data.purchases).not.toHaveProperty('spent')

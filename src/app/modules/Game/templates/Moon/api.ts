@@ -1,6 +1,7 @@
 import type { IUser } from 'types/IUser'
 import { request } from 'utils/request'
 
+import { getLastReachedDestinationIndex } from './destinations'
 import {
     INITIAL_PURCHASES,
     INITIAL_SPEED_KMH,
@@ -21,6 +22,8 @@ export interface FlightState {
     totalEarnedCoins: number
     spentCoins: number
     started: boolean
+    /** 0-based index of the last goal the player has acknowledged. -1 means none. */
+    lastCelebratedGoalIndex: number
     /** Unix timestamp in milliseconds. */
     savedAt: number
 }
@@ -80,6 +83,7 @@ interface ApiResponse {
         backgroundDistanceKm: number
         backgroundCoins: number
         started: boolean
+        lastCelebratedGoalIndex?: number | null
         kmUntilNextCoin?: number
         purchases: {
             [key: string]: number | undefined
@@ -118,6 +122,20 @@ function parseResponse(response: ApiResponse): FlightResponse {
             invalid.push(`purchases.${kind}`)
         }
     }
+    const lastReachedGoalIndex = getLastReachedDestinationIndex(data.distanceKm)
+    let lastCelebratedGoalIndex = lastReachedGoalIndex
+    if (data.lastCelebratedGoalIndex !== undefined && data.lastCelebratedGoalIndex !== null) {
+        if (
+            typeof data.lastCelebratedGoalIndex !== 'number' ||
+            !Number.isSafeInteger(data.lastCelebratedGoalIndex) ||
+            data.lastCelebratedGoalIndex < -1
+        ) {
+            invalid.push('lastCelebratedGoalIndex')
+        } else {
+            // Never let the client consider a goal celebrated before it was reached.
+            lastCelebratedGoalIndex = Math.min(data.lastCelebratedGoalIndex, lastReachedGoalIndex)
+        }
+    }
     if (invalid.length) throw new Error(`/games/moon: неверные или отсутствующие поля: ${invalid.join(', ')}`)
     // Compatibility for the existing local simulation. Exact fractional
     // reward progress requires kmUntilNextCoin from the backend.
@@ -145,6 +163,7 @@ function parseResponse(response: ApiResponse): FlightResponse {
             spent: data.spentCoins,
         },
         started: data.started,
+        lastCelebratedGoalIndex,
         savedAt: data.savedAt,
     }
     return { state, backgroundDistanceKm: data.backgroundDistanceKm, backgroundCoins: data.backgroundCoins }
@@ -180,6 +199,7 @@ async function saveState(state: FlightState): Promise<FlightResponse> {
                 },
                 spentCoins: state.purchases.spent,
                 started: state.started,
+                lastCelebratedGoalIndex: state.lastCelebratedGoalIndex,
                 savedAt: state.savedAt,
             },
         })

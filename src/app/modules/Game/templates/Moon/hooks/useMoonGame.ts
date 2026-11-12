@@ -2,9 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { FlightResponse } from '../api'
 import { moonApi } from '../api'
+import type { MoonDestination } from '../destinations'
 import type { Upgrade } from '../economy'
 import { INITIAL_PURCHASES, INITIAL_SPEED_KMH, ROUTE_DISTANCE_KM, SCROLL_SPEED_GAIN, upgradePrice } from '../economy'
 import { advanceFlightStep, getBaseSpeed } from '../utils/flight'
+import type { MoonGoalCelebration } from '../utils/progress'
+import { getGoalIndex, getReachedGoals, getUncelebratedGoals } from '../utils/progress'
 import type { AnimationControl } from './useMoonCanvas'
 
 const BOOST_SPEED_KMH = 900000
@@ -22,6 +25,7 @@ export function useMoonGame() {
     const [coins, setCoins] = useState(0)
     const [coinPopKey, setCoinPopKey] = useState(0)
     const [purchases, setPurchases] = useState({ ...INITIAL_PURCHASES })
+    const [goalCelebrations, setGoalCelebrations] = useState<MoonGoalCelebration[]>([])
 
     const runningRef = useRef(false)
     const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -40,25 +44,48 @@ export function useMoonGame() {
     const saveFailuresRef = useRef(0)
     const aliveRef = useRef(true)
     const animationControlRef = useRef<AnimationControl | null>(null)
+    const goalCelebrationsRef = useRef<MoonGoalCelebration[]>([])
+    const goalPauseRef = useRef(false)
+    const lastCelebratedGoalIndexRef = useRef(-1)
 
-    const advanceFlight = useCallback((time: number) => {
-        const realSeconds = Math.max(0, (time - (lastUpdateRef.current ?? time)) / 1000)
-        lastUpdateRef.current = time
-        if (!runningRef.current) return
-
-        const next = advanceFlightStep({
-            distanceKm: distanceRef.current,
-            visualDistanceKm: visualDistanceRef.current,
-            incomeDistance: incomeDistanceRef.current,
-            speedKmh: speedRef.current,
-            purchases: purchasesRef.current,
-            realSeconds,
-        })
-        distanceRef.current = next.distanceKm
-        visualDistanceRef.current = next.visualDistanceKm
-        incomeDistanceRef.current = next.incomeDistance
-        speedRef.current = next.speedKmh
+    const enqueueGoals = useCallback((goals: MoonDestination[], backgroundStartKm?: number) => {
+        if (goals.length === 0) return
+        const next = [
+            ...goalCelebrationsRef.current,
+            ...goals.map((destination) => ({
+                destination,
+                index: getGoalIndex(destination),
+                reachedInBackground: backgroundStartKm !== undefined && destination.distanceKm > backgroundStartKm,
+            })),
+        ]
+        goalCelebrationsRef.current = next
+        goalPauseRef.current = true
+        setGoalCelebrations(next)
     }, [])
+
+    const advanceFlight = useCallback(
+        (time: number) => {
+            const realSeconds = Math.max(0, (time - (lastUpdateRef.current ?? time)) / 1000)
+            lastUpdateRef.current = time
+            if (!runningRef.current || goalPauseRef.current) return
+
+            const previousDistanceKm = distanceRef.current
+            const next = advanceFlightStep({
+                distanceKm: distanceRef.current,
+                visualDistanceKm: visualDistanceRef.current,
+                incomeDistance: incomeDistanceRef.current,
+                speedKmh: speedRef.current,
+                purchases: purchasesRef.current,
+                realSeconds,
+            })
+            distanceRef.current = next.distanceKm
+            visualDistanceRef.current = next.visualDistanceKm
+            incomeDistanceRef.current = next.incomeDistance
+            speedRef.current = next.speedKmh
+            enqueueGoals(getReachedGoals(previousDistanceKm, next.distanceKm))
+        },
+        [enqueueGoals]
+    )
 
     const persist = useCallback(() => {
         if (!runningRef.current) return
@@ -74,6 +101,7 @@ export function useMoonGame() {
                 totalEarnedCoins: coinsRef.current + purchasesRef.current.spent,
                 spentCoins: purchasesRef.current.spent,
                 started: true,
+                lastCelebratedGoalIndex: lastCelebratedGoalIndexRef.current,
                 savedAt: Date.now(),
             })
             .then(({ state }) => {
@@ -86,6 +114,10 @@ export function useMoonGame() {
                 setCoins(state.coins)
                 purchasesRef.current = state.purchases
                 setPurchases(state.purchases)
+                lastCelebratedGoalIndexRef.current = Math.max(
+                    lastCelebratedGoalIndexRef.current,
+                    state.lastCelebratedGoalIndex
+                )
             })
             .catch(() => {
                 if (!aliveRef.current) return
@@ -100,10 +132,20 @@ export function useMoonGame() {
             })
     }, [advanceFlight])
 
+    const dismissGoalCelebration = useCallback(() => {
+        const [current, ...rest] = goalCelebrationsRef.current
+        goalCelebrationsRef.current = rest
+        goalPauseRef.current = rest.length > 0
+        setGoalCelebrations(rest)
+        if (!current) return
+        lastCelebratedGoalIndexRef.current = Math.max(lastCelebratedGoalIndexRef.current, current.index)
+        persist()
+    }, [persist])
+
     const activateBoost = useCallback(
         (scrollPixels = 100) => {
             advanceFlight(performance.now())
-            if (!runningRef.current || distanceRef.current >= ROUTE_DISTANCE_KM) return
+            if (!runningRef.current || goalPauseRef.current || distanceRef.current >= ROUTE_DISTANCE_KM) return
             speedRef.current = Math.min(
                 BOOST_SPEED_KMH,
                 speedRef.current + scrollPixels * SCROLL_SPEED_GAIN * (1 + purchasesRef.current.scroll)
@@ -175,6 +217,17 @@ export function useMoonGame() {
                 coinsRef.current = state.coins
                 previousCoinsRef.current = state.coins
                 setCoins(state.coins)
+                lastCelebratedGoalIndexRef.current = state.lastCelebratedGoalIndex
+                if (state.started) {
+                    const pendingGoals = getUncelebratedGoals(state.distanceKm, state.lastCelebratedGoalIndex)
+                    if (pendingGoals.length > 0) {
+                        const backgroundStartKm = Math.max(
+                            0,
+                            state.distanceKm - Math.max(0, response.backgroundDistanceKm)
+                        )
+                        enqueueGoals(pendingGoals, backgroundStartKm)
+                    }
+                }
                 lastUpdateRef.current = performance.now()
                 runningRef.current = state.started
                 if (state.started && !document.hidden) {
@@ -211,7 +264,7 @@ export function useMoonGame() {
             window.removeEventListener('pagehide', persist)
             document.removeEventListener('visibilitychange', onHide)
         }
-    }, [persist])
+    }, [persist, enqueueGoals])
 
     useEffect(() => {
         const previous = previousCoinsRef.current
@@ -232,6 +285,8 @@ export function useMoonGame() {
         coins,
         coinPopKey,
         purchases,
+        goalCelebration: welcome === null && !error ? goalCelebrations[0] ?? null : null,
+        dismissGoalCelebration,
         setShopOpen,
         setLeaderboardOpen,
         startFlight,
