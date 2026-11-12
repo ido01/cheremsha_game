@@ -36,6 +36,7 @@ export function useMoonGame() {
     const boostSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
     const boostActiveRef = useRef(false)
     const arrivalSavedRef = useRef(false)
+    const purchaseRevisionRef = useRef(0)
     const saveFailuresRef = useRef(0)
     const aliveRef = useRef(true)
     const animationControlRef = useRef<AnimationControl | null>(null)
@@ -62,6 +63,7 @@ export function useMoonGame() {
     const persist = useCallback(() => {
         if (!runningRef.current) return
         advanceFlight(performance.now())
+        const purchaseRevision = purchaseRevisionRef.current
         void moonApi
             .save({
                 distanceKm: distanceRef.current,
@@ -77,6 +79,9 @@ export function useMoonGame() {
             .then(({ state }) => {
                 if (!aliveRef.current) return
                 saveFailuresRef.current = 0
+                // A response from a request started before the latest purchase
+                // must not roll back the optimistically updated shop state.
+                if (purchaseRevision !== purchaseRevisionRef.current) return
                 coinsRef.current = state.coins
                 setCoins(state.coins)
                 purchasesRef.current = state.purchases
@@ -122,7 +127,11 @@ export function useMoonGame() {
             if (price > coinsRef.current) return
             if (distanceRef.current >= ROUTE_DISTANCE_KM) return
             const next = { ...current, [kind]: current[kind] + 1, spent: current.spent + price }
+            const nextCoins = coinsRef.current - price
+            purchaseRevisionRef.current += 1
+            coinsRef.current = nextCoins
             purchasesRef.current = next
+            setCoins(nextCoins)
             setPurchases(next)
             persist()
         },

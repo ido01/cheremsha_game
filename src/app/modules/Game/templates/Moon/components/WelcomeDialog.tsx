@@ -53,7 +53,7 @@ export const WelcomeDialog: React.FC<WelcomeDialogProps> = ({
                                     <Box sx={{ mt: 1 }}>
                                         <Typography variant="body3">Вы заработали:</Typography>
                                         <CoinBalance
-                                            coins={coins}
+                                            coins={welcome.backgroundCoins}
                                             coinPopKey={coinPopKey}
                                             color="#df813c"
                                             sx={{ zIndex: 1 }}

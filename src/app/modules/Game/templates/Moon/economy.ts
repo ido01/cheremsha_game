@@ -3,8 +3,8 @@ export const KM_PER_COIN = 500
 export const INITIAL_SPEED_KMH = 300
 export const SCROLL_SPEED_GAIN = 2
 export const TIME_SPEED_PER_LEVEL = 1.1
-export const OFFLINE_BASE_HOURS = 8
-export const OFFLINE_HOURS_PER_LEVEL = 8
+export const OFFLINE_BASE_HOURS = 2
+export const OFFLINE_HOURS_PER_LEVEL = 2
 
 export const UPGRADE_KINDS = ['engine', 'scroll', 'income', 'time', 'offline'] as const
 export type Upgrade = typeof UPGRADE_KINDS[number]

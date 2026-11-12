@@ -67,9 +67,9 @@ test('time upgrade accelerates distance and income without changing displayed sp
 test('offline upgrade extends the counted background time window', () => {
     const state = flight()
     const elapsed = state.savedAt + 100 * 3600000
-    expect(advanceState(state, elapsed).distanceKm).toBe(300 * 8)
+    expect(advanceState(state, elapsed).distanceKm).toBe(300 * 2)
     state.purchases.offline = 1
-    expect(advanceState(state, elapsed).distanceKm).toBe(300 * 16)
+    expect(advanceState(state, elapsed).distanceKm).toBe(300 * 4)
 })
 
 test('GET restores server balance and background distance', async () => {
