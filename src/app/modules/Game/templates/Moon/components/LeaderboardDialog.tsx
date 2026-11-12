@@ -7,7 +7,6 @@ import type { TTableRowData } from 'types/ITableDisplay'
 
 import type { MoonLeaderboardEntry } from '../api'
 import { moonApi } from '../api'
-import { formatCoins } from '../utils/formatCoins'
 import { MOON_SKY_TOP_COLOR } from '../utils/scene'
 
 interface LeaderboardDialogProps {
@@ -22,8 +21,6 @@ const getUserName = (item: MoonLeaderboardEntry) => {
 
 const formatDistance = (distanceKm: number) =>
     Number.isFinite(distanceKm) ? `${Math.floor(distanceKm).toLocaleString('ru-RU')} км` : '—'
-
-const formatBalance = (coins: number) => (Number.isFinite(coins) ? formatCoins(coins) : '—')
 
 const tableRows: TTableRowData[] = [
     {

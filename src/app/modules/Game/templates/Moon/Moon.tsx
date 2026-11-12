@@ -1,6 +1,5 @@
 import { Box, Paper } from '@mui/material'
 import React from 'react'
-import { useNavigate } from 'react-router-dom'
 
 import { CoinBalance } from './components/CoinBalance'
 import { FlightProgress } from './components/FlightProgress'
@@ -20,7 +19,6 @@ import { MOON_SKY_TOP_COLOR } from './utils/scene'
 /** Moon game shell: composition of the flight state, canvas and HUD. */
 export const Moon: React.FC = () => {
     const game = useMoonGame()
-    const navigate = useNavigate()
     useMoonStatusBarColor()
     usePageScrollLock()
     useMoonCanvas({
@@ -69,7 +67,6 @@ export const Moon: React.FC = () => {
             <WelcomeDialog
                 welcome={game.welcome}
                 error={game.error}
-                coins={game.coins}
                 coinPopKey={game.coinPopKey}
                 onContinue={game.startFlight}
                 onReload={() => window.location.reload()}

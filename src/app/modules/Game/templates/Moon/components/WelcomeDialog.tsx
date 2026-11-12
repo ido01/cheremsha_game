@@ -7,20 +7,12 @@ import { CoinBalance } from './CoinBalance'
 interface WelcomeDialogProps {
     welcome: FlightResponse | null
     error: string
-    coins: number
     coinPopKey: number
     onContinue: () => void
     onReload: () => void
 }
 
-export const WelcomeDialog: React.FC<WelcomeDialogProps> = ({
-    welcome,
-    error,
-    coins,
-    coinPopKey,
-    onContinue,
-    onReload,
-}) => (
+export const WelcomeDialog: React.FC<WelcomeDialogProps> = ({ welcome, error, coinPopKey, onContinue, onReload }) => (
     <Dialog open={welcome !== null || Boolean(error)}>
         <DialogTitle>
             <Typography variant="h4">{error ? 'Упс!' : welcome?.state.started ? 'С возвращением!' : 'Moon'}</Typography>
