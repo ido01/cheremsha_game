@@ -8,9 +8,10 @@ export const OFFLINE_HOURS_PER_LEVEL = 8
 
 export const UPGRADE_KINDS = ['engine', 'scroll', 'income', 'time', 'offline'] as const
 export type Upgrade = typeof UPGRADE_KINDS[number]
+export type Purchases = Record<Upgrade, number> & { spent: number }
 export const INITIAL_UPGRADE_PRICE = 1
 export const UPGRADE_PRICE_GROWTH = 2.5
-export const INITIAL_PURCHASES: Record<Upgrade, number> & { spent: number } = {
+export const INITIAL_PURCHASES: Purchases = {
     engine: 0,
     scroll: 0,
     income: 0,

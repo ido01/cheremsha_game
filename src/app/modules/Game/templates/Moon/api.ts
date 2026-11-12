@@ -9,8 +9,7 @@ import {
     timeSpeedMultiplier,
     UPGRADE_KINDS,
 } from './economy'
-
-export const BOOST_DECAY_PER_SECOND = 1.5
+import { BOOST_DECAY_PER_SECOND } from './utils/flight'
 
 export interface FlightState {
     distanceKm: number
