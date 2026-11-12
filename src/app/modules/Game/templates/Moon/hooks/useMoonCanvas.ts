@@ -16,6 +16,8 @@ import {
 } from '../utils/scene'
 
 const HUD_UPDATE_INTERVAL_MS = 100
+const TOUCH_BOOST_STEP_PX = 4
+const TOUCH_BOOST_MULTIPLIER = 2
 
 export interface AnimationControl {
     start: () => void
@@ -40,7 +42,6 @@ interface UseMoonCanvasOptions {
     persist: () => void
     activateBoost: (scrollPixels?: number) => void
     onHudUpdate: (distanceKm: number, speedKmh: number) => void
-    onFpsUpdate: (fps: number) => void
 }
 
 export function useMoonCanvas(options: UseMoonCanvasOptions) {
@@ -61,11 +62,10 @@ export function useMoonCanvas(options: UseMoonCanvasOptions) {
         persist,
         activateBoost,
         onHudUpdate,
-        onFpsUpdate,
     } = options
     const imagesRef = useRef<MoonImages | null>(null)
-    const callbacksRef = useRef({ advanceFlight, persist, activateBoost, onHudUpdate, onFpsUpdate })
-    callbacksRef.current = { advanceFlight, persist, activateBoost, onHudUpdate, onFpsUpdate }
+    const callbacksRef = useRef({ advanceFlight, persist, activateBoost, onHudUpdate })
+    callbacksRef.current = { advanceFlight, persist, activateBoost, onHudUpdate }
 
     useEffect(() => {
         const images = createMoonImages()
@@ -87,14 +87,14 @@ export function useMoonCanvas(options: UseMoonCanvasOptions) {
         let isLoopRunning = false
         let firePhase = Math.PI / 2
         let lastRenderTime: number | null = null
-        let framesInPeriod = 0
-        let fpsPeriodStartedAt = performance.now()
         let lastHudUpdateAt = performance.now() - HUD_UPDATE_INTERVAL_MS
         let wasArrived = false
         let viewportWidth = 0
         let viewportHeight = 0
         let pixelRatio = 0
         let stars: Star[] = []
+        let lastTouchY: number | null = null
+        let pendingTouchPixels = 0
         lastUpdateRef.current = performance.now()
 
         const resizeCanvas = (width: number, height: number) => {
@@ -181,13 +181,6 @@ export function useMoonCanvas(options: UseMoonCanvasOptions) {
             const nextPixelRatio = window.devicePixelRatio || 1
             if (nextPixelRatio !== pixelRatio) resizeCanvas(viewportWidth, viewportHeight)
             drawFrame(time, boostSpeedKmh, fireOpacity)
-            framesInPeriod += 1
-            const fpsElapsed = time - fpsPeriodStartedAt
-            if (fpsElapsed >= 1000) {
-                callbacksRef.current.onFpsUpdate(Math.round((framesInPeriod * 1000) / fpsElapsed))
-                framesInPeriod = 0
-                fpsPeriodStartedAt = time
-            }
             animationFrame = requestAnimationFrame(render)
         }
 
@@ -201,8 +194,6 @@ export function useMoonCanvas(options: UseMoonCanvasOptions) {
             if (isLoopRunning || document.hidden || !runningRef.current) return
             isLoopRunning = true
             lastRenderTime = null
-            framesInPeriod = 0
-            fpsPeriodStartedAt = performance.now()
             animationFrame = requestAnimationFrame(render)
         }
 
@@ -240,8 +231,51 @@ export function useMoonCanvas(options: UseMoonCanvasOptions) {
             const unitPixels = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientHeight : 1
             callbacksRef.current.activateBoost(Math.abs(event.deltaY) * unitPixels)
         }
+
+        const handleTouchStart = (event: TouchEvent) => {
+            if (event.touches.length !== 1) {
+                lastTouchY = null
+                pendingTouchPixels = 0
+                return
+            }
+            lastTouchY = event.touches[0].clientY
+            pendingTouchPixels = 0
+        }
+
+        const handleTouchMove = (event: TouchEvent) => {
+            if (event.touches.length !== 1) {
+                lastTouchY = null
+                pendingTouchPixels = 0
+                return
+            }
+            // Keep the page from scrolling / rubber-banding while the player
+            // swipes over the game canvas.
+            if (event.cancelable) event.preventDefault()
+            const touch = event.touches[0]
+            if (lastTouchY === null) {
+                lastTouchY = touch.clientY
+                return
+            }
+            const deltaY = touch.clientY - lastTouchY
+            lastTouchY = touch.clientY
+            pendingTouchPixels += Math.abs(deltaY)
+            if (pendingTouchPixels < TOUCH_BOOST_STEP_PX) return
+            const pixels = pendingTouchPixels
+            pendingTouchPixels = 0
+            callbacksRef.current.activateBoost(pixels * TOUCH_BOOST_MULTIPLIER)
+        }
+
+        const handleTouchEnd = () => {
+            lastTouchY = null
+            pendingTouchPixels = 0
+        }
+
         document.addEventListener('visibilitychange', onVisibilityChange)
         canvas.addEventListener('wheel', handleWheel, { passive: false })
+        canvas.addEventListener('touchstart', handleTouchStart, { passive: true })
+        canvas.addEventListener('touchmove', handleTouchMove, { passive: false })
+        canvas.addEventListener('touchend', handleTouchEnd)
+        canvas.addEventListener('touchcancel', handleTouchEnd)
         return () => {
             stop()
             animationControlRef.current = null
@@ -249,6 +283,10 @@ export function useMoonCanvas(options: UseMoonCanvasOptions) {
             document.removeEventListener('visibilitychange', onVisibilityChange)
             if (boostSaveTimerRef.current !== null) clearTimeout(boostSaveTimerRef.current)
             canvas.removeEventListener('wheel', handleWheel)
+            canvas.removeEventListener('touchstart', handleTouchStart)
+            canvas.removeEventListener('touchmove', handleTouchMove)
+            canvas.removeEventListener('touchend', handleTouchEnd)
+            canvas.removeEventListener('touchcancel', handleTouchEnd)
         }
     }, [loading])
 }

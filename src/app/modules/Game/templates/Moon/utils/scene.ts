@@ -3,6 +3,7 @@ import { INITIAL_SPEED_KMH } from '../economy'
 import { moonAsset } from './assets'
 
 const VISUAL_SCALE = 120
+export const MOON_SKY_TOP_COLOR = '#030716'
 export const BOOST_FIRE_FULL_SPEED_KMH = 90000
 const BOOST_FIRE_EXTENSION_PX = 34
 export const FIRE_FLICKER_BASE_RATE = 1000 / 150

@@ -17,8 +17,8 @@ export function useMoonGame() {
     const [error, setError] = useState('')
     const [distanceKm, setDistanceKm] = useState(0)
     const [speedKmh, setSpeedKmh] = useState(INITIAL_SPEED_KMH)
-    const [fps, setFps] = useState(0)
     const [shopOpen, setShopOpen] = useState(false)
+    const [leaderboardOpen, setLeaderboardOpen] = useState(false)
     const [coins, setCoins] = useState(0)
     const [coinPopKey, setCoinPopKey] = useState(0)
     const [purchases, setPurchases] = useState({ ...INITIAL_PURCHASES })
@@ -227,12 +227,13 @@ export function useMoonGame() {
         error,
         distanceKm,
         speedKmh,
-        fps,
         shopOpen,
+        leaderboardOpen,
         coins,
         coinPopKey,
         purchases,
         setShopOpen,
+        setLeaderboardOpen,
         startFlight,
         buyUpgrade,
         canvasRef,
@@ -250,6 +251,5 @@ export function useMoonGame() {
         persist,
         activateBoost,
         updateHud,
-        updateFps: setFps,
     }
 }

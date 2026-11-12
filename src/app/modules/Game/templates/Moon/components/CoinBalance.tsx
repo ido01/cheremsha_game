@@ -4,6 +4,7 @@ import { keyframes } from '@mui/material/styles'
 import React from 'react'
 
 import { COIN_IMAGE } from '../utils/assets'
+import { formatCoins } from '../utils/formatCoins'
 
 const COIN_POP_DURATION_MS = 200
 const coinPop = keyframes`
@@ -25,6 +26,7 @@ interface CoinBalanceProps {
     fontSize?: string | number
     color?: string
     gap?: string
+    compact?: boolean
     sx?: SxProps<Theme>
 }
 
@@ -35,6 +37,7 @@ export const CoinBalance: React.FC<CoinBalanceProps> = ({
     fontSize = '24px',
     color = '#e79b49',
     gap = '4px',
+    compact = false,
     sx,
 }) => (
     <Box sx={{ display: 'flex', alignItems: 'center', gap, ...sx }}>
@@ -49,6 +52,8 @@ export const CoinBalance: React.FC<CoinBalanceProps> = ({
                 animation: coinPopKey > 0 ? `${coinPop} ${COIN_POP_DURATION_MS}ms ease-out` : 'none',
             }}
         />
-        <Box sx={{ color, fontWeight: 'bold', fontSize }}>{coins.toLocaleString('ru-RU')}</Box>
+        <Box sx={{ color, fontWeight: 'bold', fontSize }}>
+            {compact ? formatCoins(coins) : coins.toLocaleString('ru-RU')}
+        </Box>
     </Box>
 )

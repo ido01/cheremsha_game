@@ -9,7 +9,7 @@ interface FlightProgressProps {
 }
 
 export const FlightProgress: React.FC<FlightProgressProps> = ({ distanceKm }) => {
-    const { destination, legProgress, goalImage, remainingDistanceLabel, travelledDistanceLabel } = useMemo(
+    const { destination, legProgress, goalImage, destinationDistanceLabel, travelledDistanceLabel } = useMemo(
         () => getFlightProgress(distanceKm),
         [distanceKm]
     )
@@ -25,7 +25,7 @@ export const FlightProgress: React.FC<FlightProgressProps> = ({ distanceKm }) =>
                 position: 'absolute',
                 top: 16,
                 right: 16,
-                bottom: 16,
+                bottom: 72,
                 width: 16,
                 display: 'flex',
                 flexDirection: 'column',
@@ -51,7 +51,7 @@ export const FlightProgress: React.FC<FlightProgressProps> = ({ distanceKm }) =>
                     textShadow: '0 1px 3px rgba(0, 0, 0, 0.9)',
                 }}
             >
-                {remainingDistanceLabel}
+                {destinationDistanceLabel}
             </Box>
             {goalImage ? (
                 <Box

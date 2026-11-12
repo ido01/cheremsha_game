@@ -97,6 +97,32 @@ test('GET reports missing response fields', async () => {
     await expect(moonApi.load()).rejects.toThrow('coins')
 })
 
+test('leaderboard loads from games/moon/list with user data', async () => {
+    ;(request as jest.Mock).mockResolvedValue({
+        data: [
+            {
+                ...flight(),
+                distanceKm: 12345,
+                coins: 1200,
+                user: { name: 'Иван', last_name: 'Петров' },
+            },
+        ],
+    })
+
+    const items = await moonApi.loadLeaderboard()
+
+    expect(request).toHaveBeenCalledWith('games/moon/list', expect.objectContaining({ method: 'GET', timeout: 15_000 }))
+    expect(items).toHaveLength(1)
+    expect(items[0].user?.name).toBe('Иван')
+    expect(items[0].distanceKm).toBe(12345)
+    expect(items[0].coins).toBe(1200)
+})
+
+test('leaderboard rejects a malformed response', async () => {
+    ;(request as jest.Mock).mockResolvedValue({ data: null })
+    await expect(moonApi.loadLeaderboard()).rejects.toThrow('/games/moon/list')
+})
+
 test('PUT saves the current contract without client-calculated balance', async () => {
     const state = flight()
     state.incomeDistance = 12.5

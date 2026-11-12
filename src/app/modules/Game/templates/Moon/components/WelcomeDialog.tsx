@@ -38,7 +38,7 @@ export const WelcomeDialog: React.FC<WelcomeDialogProps> = ({
                             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                                 <Typography variant="body3">Готовы долететь до Луны?</Typography>
                                 <Typography variant="body3">
-                                    Стартуем с 300 км/ч. Ускоряемся скроллом и улучшениями в магазине.
+                                    Стартуем с 300 км/ч. Ускоряемся скроллом, свайпами и улучшениями в магазине.
                                 </Typography>
                                 <Typography variant="body3">Полет продолжится даже после выхода из игры.</Typography>
                             </Box>

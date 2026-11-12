@@ -1,19 +1,27 @@
 import { Box, Paper } from '@mui/material'
 import React from 'react'
+import { useNavigate } from 'react-router-dom'
 
 import { CoinBalance } from './components/CoinBalance'
 import { FlightProgress } from './components/FlightProgress'
-import { FpsBadge } from './components/FpsBadge'
+import { GameMenuButton } from './components/GameMenuButton'
+import { LeaderboardDialog } from './components/LeaderboardDialog'
 import { ShopButton } from './components/ShopButton'
 import { ShopDialog } from './components/ShopDialog'
 import { SpeedIndicator } from './components/SpeedIndicator'
 import { WelcomeDialog } from './components/WelcomeDialog'
 import { useMoonCanvas } from './hooks/useMoonCanvas'
 import { useMoonGame } from './hooks/useMoonGame'
+import { useMoonStatusBarColor } from './hooks/useMoonStatusBarColor'
+import { usePageScrollLock } from './hooks/usePageScrollLock'
+import { MOON_SKY_TOP_COLOR } from './utils/scene'
 
 /** Moon game shell: composition of the flight state, canvas and HUD. */
 export const Moon: React.FC = () => {
     const game = useMoonGame()
+    const navigate = useNavigate()
+    useMoonStatusBarColor()
+    usePageScrollLock()
     useMoonCanvas({
         loading: game.loading,
         canvasRef: game.canvasRef,
@@ -31,12 +39,18 @@ export const Moon: React.FC = () => {
         persist: game.persist,
         activateBoost: game.activateBoost,
         onHudUpdate: game.updateHud,
-        onFpsUpdate: game.updateFps,
     })
+
+    const exitToGameList = () => {
+        game.persist()
+        location.href = '/games'
+    }
 
     return (
         <Box
             sx={{
+                position: 'fixed',
+                inset: 0,
                 width: '100%',
                 height: '100dvh',
                 flex: '1 1 auto',
@@ -46,6 +60,9 @@ export const Moon: React.FC = () => {
                 justifyContent: 'stretch',
                 boxSizing: 'border-box',
                 overflow: 'hidden',
+                bgcolor: MOON_SKY_TOP_COLOR,
+                touchAction: 'none',
+                overscrollBehavior: 'none',
             }}
         >
             <WelcomeDialog
@@ -66,6 +83,7 @@ export const Moon: React.FC = () => {
                     boxSizing: 'border-box',
                     overflow: 'hidden',
                     position: 'relative',
+                    bgcolor: MOON_SKY_TOP_COLOR,
                 }}
             >
                 <Box
@@ -77,9 +95,10 @@ export const Moon: React.FC = () => {
                         display: 'flex',
                         gap: '8px',
                         alignItems: 'center',
+                        pointerEvents: 'none',
                     }}
                 >
-                    <CoinBalance coins={game.coins} coinPopKey={game.coinPopKey} gap="8px" color="#e79b49" />
+                    <CoinBalance coins={game.coins} coinPopKey={game.coinPopKey} gap="8px" color="#e79b49" compact />
                 </Box>
                 <SpeedIndicator speedKmh={game.speedKmh} />
                 <ShopButton
@@ -88,7 +107,8 @@ export const Moon: React.FC = () => {
                     purchases={game.purchases}
                     onOpen={() => game.setShopOpen(true)}
                 />
-                <FpsBadge fps={game.fps} />
+                <GameMenuButton onOpenLeaderboard={() => game.setLeaderboardOpen(true)} onExit={exitToGameList} />
+                <LeaderboardDialog open={game.leaderboardOpen} onClose={() => game.setLeaderboardOpen(false)} />
                 <ShopDialog
                     open={game.shopOpen}
                     coins={game.coins}

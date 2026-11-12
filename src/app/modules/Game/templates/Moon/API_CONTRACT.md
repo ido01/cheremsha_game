@@ -14,6 +14,16 @@
 
 savedAt — Unix timestamp в миллисекундах. coins = totalEarnedCoins - spentCoins. Все суммы монет и уровни — целые неотрицательные числа. kmUntilNextCoin — физическое расстояние до следующей монеты, с учётом текущего дохода; желательно возвращать для точного индикатора. incomeDistanceKm — накопленное доходное расстояние для восстановления дробного прогресса. Возвращать в GET и PUT. backgroundIncomeDistanceKm не требуется.
 
+## GET /games/moon/list
+
+Таблица лидеров Moon. Ответ — объект с массивом состояний полёта в `data`; каждый элемент обогащён объектом `user`. Остальные верхнеуровневые поля (`...props`) клиент не использует:
+
+```json
+{"data":[{"distanceKm":12345.6,"incomeDistanceKm":20000,"speedKmh":0,"purchases":{"engine":2,"scroll":1,"income":1,"time":0,"offline":0,"spent":5},"coins":1200,"totalEarnedCoins":1500,"spentCoins":300,"started":true,"savedAt":1794131400000,"user":{"id":"42","name":"Иван","last_name":"Петров","image":"https://..."}}],"meta":{"total":1}}
+```
+
+Клиент показывает для каждой записи `distanceKm` (с подписью «км») и `coins` (в компактном формате). `user` используется для имени и аватара; при отсутствии пользователя показывается «Игрок». Порядок строк берётся с сервера.
+
 ## PUT /games/moon
 
 ```json

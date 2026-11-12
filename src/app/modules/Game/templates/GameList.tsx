@@ -1,5 +1,6 @@
 import {
     BorderStyle as BorderStyleIcon,
+    Cookie as CookieIcon,
     Key as KeyIcon,
     Rocket as RocketIcon,
     SportsEsports as SportsEsportsIcon,
@@ -8,7 +9,9 @@ import {
 import { Box, Grid, useMediaQuery, useTheme } from '@mui/material'
 import { ITile, Tile } from 'app/components/Tile'
 import { Main } from 'app/modules/Layout/templates/Main'
+import { selectCheckAccess } from 'app/modules/Role/selectors'
 import React from 'react'
+import { useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
 
 export const GameList: React.FC = () => {
@@ -16,8 +19,18 @@ export const GameList: React.FC = () => {
 
     const theme = useTheme()
     const isMobile = useMediaQuery(theme.breakpoints.between('xs', 'md'))
+    const checkStatickRole = useSelector(selectCheckAccess)
 
     const links: ITile[] = [
+        ...(checkStatickRole('moon_game')
+            ? [
+                  {
+                      icon: <CookieIcon fontSize="large" />,
+                      title: 'Moon',
+                      path: '/game/moon',
+                  },
+              ]
+            : []),
         {
             icon: <KeyIcon fontSize="large" />,
             title: 'Взлом',

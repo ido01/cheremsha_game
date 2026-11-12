@@ -11,6 +11,7 @@ interface DragTableItemProps {
     rows: TTableRowData[]
     isDraggable?: boolean
     disableBorder?: boolean
+    disableBgcolor?: boolean
     fullBorder?: boolean
     isMobile?: boolean
     mobileView?: (data: any) => React.ReactNode
@@ -23,6 +24,7 @@ export const DragTableItem: React.FC<DragTableItemProps> = ({
     rows,
     isDraggable,
     fullBorder,
+    disableBgcolor,
     isMobile,
     mobileView,
     handleClickRow,
@@ -32,7 +34,7 @@ export const DragTableItem: React.FC<DragTableItemProps> = ({
             key={item.id}
             sx={{
                 mt: { xs: 1, md: fullBorder ? 1 : 0 },
-                bgcolor: '#FDFDFD',
+                bgcolor: disableBgcolor ? undefined : '#FDFDFD',
                 borderRadius: 8,
                 cursor: handleClickRow ? 'pointer' : 'default',
                 border: '1px solid #F5F5F5',

@@ -27,6 +27,7 @@ interface TableProps {
     nocolumn?: boolean
     isMobile?: boolean
     noPadding?: boolean
+    disableBgcolor?: boolean
     mobileView?: (data: any) => React.ReactNode
     handleOrderChange?: (order: TTableOrder) => void
     handleLimitChange?: (limit: TLimit) => void
@@ -47,6 +48,7 @@ export const Table: React.FC<TableProps> = ({
     nocolumn,
     isMobile,
     noPadding,
+    disableBgcolor,
     mobileView,
     handleOrderChange,
     handleLimitChange,
@@ -114,6 +116,7 @@ export const Table: React.FC<TableProps> = ({
                         key={`${item.type}${item.id}`}
                         isDraggable={isDraggable}
                         fullBorder={fullBorder}
+                        disableBgcolor={disableBgcolor}
                         disableBorder={disableBorder}
                         mobileView={mobileView}
                         handleClickRow={handleClickRow}

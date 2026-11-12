@@ -1,3 +1,4 @@
+import type { IUser } from 'types/IUser'
 import { request } from 'utils/request'
 
 import {
@@ -28,6 +29,14 @@ export interface FlightResponse {
     state: FlightState
     backgroundDistanceKm: number
     backgroundCoins: number
+}
+
+export interface MoonLeaderboardEntry extends FlightState {
+    user?: IUser
+}
+
+interface MoonLeaderboardResponse {
+    data: MoonLeaderboardEntry[]
 }
 
 export function advanceState(state: FlightState, now: number): FlightState {
@@ -223,5 +232,17 @@ export const moonApi = {
     },
     async save(state: FlightState): Promise<FlightResponse> {
         return enqueueSave(state)
+    },
+    async loadLeaderboard(signal?: AbortSignal): Promise<MoonLeaderboardEntry[]> {
+        const response: MoonLeaderboardResponse = await request('games/moon/list', {
+            method: 'GET',
+            signal,
+            timeout: MOON_REQUEST_TIMEOUT_MS,
+            skipErrorNotification: true,
+        })
+        if (!response || !Array.isArray(response.data)) {
+            throw new Error('/games/moon/list: отсутствует массив data')
+        }
+        return response.data
     },
 }

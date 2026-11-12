@@ -14,6 +14,7 @@ export const SpeedIndicator: React.FC<SpeedIndicatorProps> = ({ speedKmh }) => (
             width: '100%',
             display: 'flex',
             justifyContent: 'center',
+            pointerEvents: 'none',
         }}
     >
         <Box
