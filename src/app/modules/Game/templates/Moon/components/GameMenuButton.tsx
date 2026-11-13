@@ -1,3 +1,4 @@
+import CurrencyRubleIcon from '@mui/icons-material/CurrencyRuble'
 import EmojiEventsIcon from '@mui/icons-material/EmojiEvents'
 import ExitToAppIcon from '@mui/icons-material/ExitToApp'
 import MenuIcon from '@mui/icons-material/Menu'
@@ -54,6 +55,18 @@ export const GameMenuButton: React.FC<GameMenuButtonProps> = ({ onOpenLeaderboar
                     </ListItemIcon>
                     <ListItemText>Таблица лидеров</ListItemText>
                 </MenuItem>
+                <MenuItem
+                    onClick={() => {
+                        handleClose()
+                        location.href = 'https://pay.cloudtips.ru/p/c6eafce9'
+                    }}
+                >
+                    <ListItemIcon>
+                        <CurrencyRubleIcon fontSize="small" />
+                    </ListItemIcon>
+                    <ListItemText>Поддержать автора</ListItemText>
+                </MenuItem>
+
                 <MenuItem
                     onClick={() => {
                         handleClose()

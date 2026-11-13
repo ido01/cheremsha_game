@@ -3,7 +3,7 @@ import BedtimeIcon from '@mui/icons-material/Bedtime'
 import ElectricBoltIcon from '@mui/icons-material/ElectricBolt'
 import MonetizationOnIcon from '@mui/icons-material/MonetizationOn'
 import SpeedIcon from '@mui/icons-material/Speed'
-import { Box, Button, Typography } from '@mui/material'
+import { Box, Button, Typography, useMediaQuery, useTheme } from '@mui/material'
 import type { ElementType } from 'react'
 import React from 'react'
 
@@ -27,6 +27,8 @@ interface UpgradeCardProps {
 }
 
 export const UpgradeCard: React.FC<UpgradeCardProps> = ({ kind, level, price, coins, onBuy }) => {
+    const theme = useTheme()
+    const isMobile = useMediaQuery(theme.breakpoints.between('xs', 'md'))
     const disabled = coins < price
     const Icon = UPGRADE_ICONS[kind]
 
@@ -40,7 +42,8 @@ export const UpgradeCard: React.FC<UpgradeCardProps> = ({ kind, level, price, co
                 display: 'flex',
                 gap: 1,
                 px: 1,
-                flexDirection: 'row',
+                py: isMobile ? 1 : 0,
+                flexDirection: isMobile ? 'column' : 'row',
                 alignItems: 'center',
                 justifyContent: 'space-between',
             }}
@@ -52,7 +55,27 @@ export const UpgradeCard: React.FC<UpgradeCardProps> = ({ kind, level, price, co
                     <Typography variant="body3" sx={{ fontWeight: 500 }}>
                         {UPGRADE_TITLES[kind]}
                     </Typography>
-                    <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center' }}>
+                    {!isMobile && (
+                        <>
+                            <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center' }}>
+                                <Typography variant="body3" sx={{ fontWeight: 100 }}>
+                                    Уровень:
+                                </Typography>
+                                <Typography variant="h6" sx={{ lineHeight: '12px' }}>
+                                    {level}
+                                </Typography>
+                            </Box>
+                            <Typography variant="body3" sx={{ fontWeight: 100, fontSize: '11px' }}>
+                                {upgradeEffectHint(kind, level)}
+                            </Typography>
+                        </>
+                    )}
+                </Box>
+            </Box>
+
+            {isMobile && (
+                <Box sx={{ width: '100%' }}>
+                    <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'flex-start' }}>
                         <Typography variant="body3" sx={{ fontWeight: 100 }}>
                             Уровень:
                         </Typography>
@@ -64,9 +87,14 @@ export const UpgradeCard: React.FC<UpgradeCardProps> = ({ kind, level, price, co
                         {upgradeEffectHint(kind, level)}
                     </Typography>
                 </Box>
-            </Box>
+            )}
 
-            <Button variant="contained" color="warning" disabled={disabled} sx={{ py: 0, px: 1 }}>
+            <Button
+                variant="contained"
+                color="warning"
+                disabled={disabled}
+                sx={{ py: 0, px: 1, width: isMobile ? '100%' : undefined }}
+            >
                 {`${price.toLocaleString('ru-RU')} монет`}
             </Button>
         </Box>
