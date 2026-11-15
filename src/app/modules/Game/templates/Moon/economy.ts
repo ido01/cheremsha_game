@@ -10,7 +10,7 @@ export const UPGRADE_KINDS = ['engine', 'scroll', 'income', 'time', 'offline'] a
 export type Upgrade = typeof UPGRADE_KINDS[number]
 export type Purchases = Record<Upgrade, number> & { spent: number }
 export const INITIAL_UPGRADE_PRICE = 1
-export const UPGRADE_PRICE_GROWTH = 2.5
+export const UPGRADE_PRICE_GROWTH = 2
 export const INITIAL_PURCHASES: Purchases = {
     engine: 0,
     scroll: 0,

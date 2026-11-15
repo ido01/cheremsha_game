@@ -17,7 +17,7 @@ import {
 
 const HUD_UPDATE_INTERVAL_MS = 100
 const TOUCH_BOOST_STEP_PX = 4
-const TOUCH_BOOST_MULTIPLIER = 2
+const TOUCH_BOOST_MULTIPLIER = 6
 
 export interface AnimationControl {
     start: () => void
