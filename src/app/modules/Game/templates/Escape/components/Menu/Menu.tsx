@@ -1,3 +1,4 @@
+import CurrencyRubleIcon from '@mui/icons-material/CurrencyRuble'
 import {
     Box,
     Button,
@@ -73,6 +74,18 @@ export const Menu: React.FC<MenuProps> = ({ loading, onChangeState }) => {
                 </Button>
                 <Button fullWidth color="primary" variant="contained" size="large" onClick={handleRules}>
                     Правила игры
+                </Button>
+                <Button
+                    fullWidth
+                    startIcon={<CurrencyRubleIcon fontSize="small" />}
+                    color="info"
+                    variant="contained"
+                    size="large"
+                    onClick={() => {
+                        location.href = 'https://pay.cloudtips.ru/p/c6eafce9'
+                    }}
+                >
+                    Поддержать автора
                 </Button>
                 <Button
                     fullWidth

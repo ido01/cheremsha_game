@@ -1,3 +1,4 @@
+import CurrencyRubleIcon from '@mui/icons-material/CurrencyRuble'
 import {
     Box,
     Button,
@@ -44,7 +45,7 @@ export const DoWhiteInit: React.FC<FindColorInitProps> = ({ itemSize, width, onC
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'center',
-                    gap: 2,
+                    gap: 1,
                     px: 4,
                 }}
             >
@@ -61,6 +62,18 @@ export const DoWhiteInit: React.FC<FindColorInitProps> = ({ itemSize, width, onC
                 </Button>
                 <Button color="primary" variant="contained" size="large" onClick={handleRules}>
                     Правила игры
+                </Button>
+                <Button
+                    fullWidth
+                    startIcon={<CurrencyRubleIcon fontSize="small" />}
+                    color="info"
+                    variant="contained"
+                    size="large"
+                    onClick={() => {
+                        location.href = 'https://pay.cloudtips.ru/p/c6eafce9'
+                    }}
+                >
+                    Поддержать автора
                 </Button>
                 <Button color="error" variant="contained" size="large" onClick={() => (location.href = '/games')}>
                     Выйти с игры

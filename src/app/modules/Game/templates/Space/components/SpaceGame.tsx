@@ -3,6 +3,7 @@ import {
     Logout as LogoutIcon,
     PauseCircleOutline as PauseCircleOutlineIcon,
 } from '@mui/icons-material'
+import CurrencyRubleIcon from '@mui/icons-material/CurrencyRuble'
 import { Box, Button, Dialog, IconButton, Typography } from '@mui/material'
 import * as Colors from '@mui/material/colors'
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -1566,6 +1567,19 @@ export const SpaceGame: React.FC = () => {
                             gap: 1,
                         }}
                     >
+                        <Button
+                            fullWidth
+                            startIcon={<CurrencyRubleIcon fontSize="small" />}
+                            color="success"
+                            variant="contained"
+                            size="large"
+                            onClick={() => {
+                                location.href = 'https://pay.cloudtips.ru/p/c6eafce9'
+                            }}
+                        >
+                            Поддержать автора
+                        </Button>
+
                         <Button
                             fullWidth
                             size="large"

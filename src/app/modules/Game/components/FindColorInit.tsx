@@ -1,3 +1,4 @@
+import CurrencyRubleIcon from '@mui/icons-material/CurrencyRuble'
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from '@mui/material'
 import React, { useState } from 'react'
 import { EGameState } from 'types/IGame'
@@ -33,6 +34,18 @@ export const FindColorInit: React.FC<FindColorInitProps> = ({ onChangeState }) =
                 </Button>
                 <Button color="primary" variant="contained" size="large" onClick={() => setOpenHelp(true)}>
                     Правила игры
+                </Button>
+                <Button
+                    fullWidth
+                    startIcon={<CurrencyRubleIcon fontSize="small" />}
+                    color="info"
+                    variant="contained"
+                    size="large"
+                    onClick={() => {
+                        location.href = 'https://pay.cloudtips.ru/p/c6eafce9'
+                    }}
+                >
+                    Поддержать автора
                 </Button>
                 <Button color="error" variant="contained" size="large" onClick={() => (location.href = '/games')}>
                     Выйти с игры
