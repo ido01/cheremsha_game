@@ -1,18 +1,17 @@
+import type { Purchases, Upgrade } from '../economy'
 import {
-    INITIAL_PURCHASES,
+    getTotalUpgradeLevel,
     INITIAL_SPEED_KMH,
     offlineProgressSeconds,
     ROUTE_DISTANCE_KM,
     timeSpeedMultiplier,
-    Upgrade,
-    UPGRADE_KINDS,
     upgradePrice,
 } from '../economy'
 
 export const UPGRADE_TITLES: Record<Upgrade, string> = {
-    engine: 'Первоначальная скорость полета',
-    scroll: 'Ускорение при скролле',
-    income: 'Скорость набора монет',
+    engine: 'Скорость полёта',
+    scroll: 'Ускорение скроллом',
+    income: 'Доход',
     time: 'Ускоритель времени',
     offline: 'Фоновый прогресс',
 }
@@ -32,5 +31,5 @@ export function upgradeEffectHint(kind: Upgrade, level: number): string {
     }
 }
 
-export const canBuyAnyUpgrade = (distanceKm: number, coins: number, purchases: typeof INITIAL_PURCHASES): boolean =>
-    distanceKm < ROUTE_DISTANCE_KM && UPGRADE_KINDS.some((kind) => coins >= upgradePrice(purchases[kind]))
+export const canBuyAnyUpgrade = (distanceKm: number, coins: number, purchases: Purchases): boolean =>
+    distanceKm < ROUTE_DISTANCE_KM && coins >= upgradePrice(getTotalUpgradeLevel(purchases))

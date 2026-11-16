@@ -115,7 +115,7 @@ function parseResponse(response: ApiResponse): FlightResponse {
     if (typeof data.started !== 'boolean') invalid.push('started')
     for (const kind of UPGRADE_KINDS) {
         const value = data.purchases?.[kind]
-        // Older server responses do not know the new upgrades yet; treat the
+        // Older server responses do not know these upgrades yet; treat the
         // missing levels as zero instead of rejecting the whole state.
         if (value === undefined && (kind === 'time' || kind === 'offline')) continue
         if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {

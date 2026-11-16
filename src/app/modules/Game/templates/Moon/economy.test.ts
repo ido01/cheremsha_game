@@ -1,12 +1,28 @@
 import { DESTINATIONS, getDestination, ROUTE_DISTANCE_KM } from './destinations'
-import { INITIAL_PURCHASES, UPGRADE_KINDS, upgradePrice } from './economy'
+import { getTotalUpgradeLevel, INITIAL_PURCHASES, UPGRADE_KINDS, UPGRADE_PRICE_GROWTH, upgradePrice } from './economy'
 
-test('prices start at one and continue beyond level ten', () => {
-    UPGRADE_KINDS.forEach((kind) => expect(upgradePrice(INITIAL_PURCHASES[kind])).toBe(1))
-    for (let level = 1; level < 30; level += 1) {
-        expect(Number.isInteger(upgradePrice(level))).toBe(true)
-        expect(upgradePrice(level)).toBeGreaterThan(upgradePrice(level - 1))
+test('all shop items share a price based on the total level', () => {
+    const purchases = { ...INITIAL_PURCHASES }
+    expect(getTotalUpgradeLevel(purchases)).toBe(0)
+    expect(upgradePrice(getTotalUpgradeLevel(purchases))).toBe(1)
+    UPGRADE_KINDS.forEach((kind, index) => {
+        purchases[kind] += 1
+        expect(getTotalUpgradeLevel(purchases)).toBe(index + 1)
+        expect(upgradePrice(getTotalUpgradeLevel(purchases))).toBeGreaterThanOrEqual(
+            upgradePrice(getTotalUpgradeLevel(purchases) - 1)
+        )
+    })
+})
+
+test('shared prices stay integral and grow slower than per-item doubling', () => {
+    expect(UPGRADE_PRICE_GROWTH).toBeGreaterThan(1)
+    expect(UPGRADE_PRICE_GROWTH).toBeLessThan(2)
+    for (let totalLevel = 2; totalLevel < 30; totalLevel += 1) {
+        expect(Number.isInteger(upgradePrice(totalLevel))).toBe(true)
+        expect(upgradePrice(totalLevel)).toBeGreaterThanOrEqual(upgradePrice(totalLevel - 1))
+        expect(upgradePrice(totalLevel)).toBeLessThan(2 ** totalLevel)
     }
+    expect(upgradePrice(20)).toBeGreaterThan(upgradePrice(10))
 })
 
 test('destinations use cumulative distances and advance at each milestone', () => {

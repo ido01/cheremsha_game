@@ -4,7 +4,14 @@ import type { FlightResponse } from '../api'
 import { moonApi } from '../api'
 import type { MoonDestination } from '../destinations'
 import type { Upgrade } from '../economy'
-import { INITIAL_PURCHASES, INITIAL_SPEED_KMH, ROUTE_DISTANCE_KM, SCROLL_SPEED_GAIN, upgradePrice } from '../economy'
+import {
+    getTotalUpgradeLevel,
+    INITIAL_PURCHASES,
+    INITIAL_SPEED_KMH,
+    ROUTE_DISTANCE_KM,
+    SCROLL_SPEED_GAIN,
+    upgradePrice,
+} from '../economy'
 import { advanceFlightStep, getBaseSpeed } from '../utils/flight'
 import type { MoonGoalCelebration } from '../utils/progress'
 import { getGoalIndex, getReachedGoals, getUncelebratedGoals } from '../utils/progress'
@@ -165,7 +172,7 @@ export function useMoonGame() {
             advanceFlight(performance.now())
             if (!runningRef.current) return
             const current = purchasesRef.current
-            const price = upgradePrice(current[kind])
+            const price = upgradePrice(getTotalUpgradeLevel(current))
             if (price > coinsRef.current) return
             if (distanceRef.current >= ROUTE_DISTANCE_KM) return
             const next = { ...current, [kind]: current[kind] + 1, spent: current.spent + price }

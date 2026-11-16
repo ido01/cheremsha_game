@@ -173,6 +173,8 @@ test('PUT saves the current contract without client-calculated balance', async (
     const state = flight()
     state.incomeDistance = 12.5
     state.purchases.spent = 3
+    state.purchases.time = 2
+    state.purchases.offline = 1
     state.lastCelebratedGoalIndex = 2
     await moonApi.save(state)
     const [path, config] = (request as jest.Mock).mock.calls[0]
@@ -185,7 +187,7 @@ test('PUT saves the current contract without client-calculated balance', async (
     expect(config.data).not.toHaveProperty('coins')
     expect(config.data).not.toHaveProperty('totalEarnedCoins')
     expect(config.data.purchases).not.toHaveProperty('spent')
-    expect(config.data.purchases).toMatchObject({ time: 0, offline: 0 })
+    expect(config.data.purchases).toMatchObject({ engine: 0, scroll: 0, income: 0, time: 2, offline: 1 })
 })
 
 test('PUT keeps only the latest snapshot while a save is in flight', async () => {

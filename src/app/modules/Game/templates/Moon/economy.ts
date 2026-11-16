@@ -10,7 +10,10 @@ export const UPGRADE_KINDS = ['engine', 'scroll', 'income', 'time', 'offline'] a
 export type Upgrade = typeof UPGRADE_KINDS[number]
 export type Purchases = Record<Upgrade, number> & { spent: number }
 export const INITIAL_UPGRADE_PRICE = 1
-export const UPGRADE_PRICE_GROWTH = 2
+// All shop items share one price based on the total number of bought levels.
+// A 2x multiplier would stall the shop after a few purchases, so the curve is
+// softened while remaining exponential.
+export const UPGRADE_PRICE_GROWTH = 1.175
 export const INITIAL_PURCHASES: Purchases = {
     engine: 0,
     scroll: 0,
@@ -20,8 +23,12 @@ export const INITIAL_PURCHASES: Purchases = {
     spent: 0,
 }
 
-// Level is the number of upgrades already bought. Round up to whole coins.
-export const upgradePrice = (level: number) => Math.ceil(INITIAL_UPGRADE_PRICE * UPGRADE_PRICE_GROWTH ** level)
+/** Sum of all shop levels; also the exponent of the shared price. */
+export const getTotalUpgradeLevel = (purchases: Purchases): number =>
+    UPGRADE_KINDS.reduce((total, kind) => total + purchases[kind], 0)
+// The shop shows the same next price for every item. Round up to whole coins.
+export const upgradePrice = (totalLevel: number) =>
+    Math.ceil(INITIAL_UPGRADE_PRICE * UPGRADE_PRICE_GROWTH ** Math.max(0, totalLevel))
 // Each level speeds up the game clock by 10%: distance, income and boost decay
 // use this multiplier, while the rendered scene keeps the visual speed.
 export const timeSpeedMultiplier = (level: number) => TIME_SPEED_PER_LEVEL ** level
