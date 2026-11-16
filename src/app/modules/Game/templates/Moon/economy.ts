@@ -1,6 +1,7 @@
 export { ROUTE_DISTANCE_KM } from './destinations'
 export const KM_PER_COIN = 500
 export const INITIAL_SPEED_KMH = 300
+export const ENGINE_SPEED_GROWTH = 1.5
 export const SCROLL_SPEED_GAIN = 2
 export const TIME_SPEED_PER_LEVEL = 1.1
 export const OFFLINE_BASE_HOURS = 2
@@ -29,6 +30,8 @@ export const getTotalUpgradeLevel = (purchases: Purchases): number =>
 // The shop shows the same next price for every item. Round up to whole coins.
 export const upgradePrice = (totalLevel: number) =>
     Math.ceil(INITIAL_UPGRADE_PRICE * UPGRADE_PRICE_GROWTH ** Math.max(0, totalLevel))
+// Each engine level multiplies the base speed by 1.5.
+export const engineSpeedMultiplier = (level: number) => ENGINE_SPEED_GROWTH ** level
 // Each level speeds up the game clock by 10%: distance, income and boost decay
 // use this multiplier, while the rendered scene keeps the visual speed.
 export const timeSpeedMultiplier = (level: number) => TIME_SPEED_PER_LEVEL ** level

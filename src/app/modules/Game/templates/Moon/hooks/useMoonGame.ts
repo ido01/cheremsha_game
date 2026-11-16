@@ -214,12 +214,15 @@ export function useMoonGame() {
                 distanceRef.current = state.distanceKm
                 visualDistanceRef.current = state.distanceKm
                 incomeDistanceRef.current = state.incomeDistance
-                speedRef.current = state.speedKmh
-                boostActiveRef.current = state.speedKmh > getBaseSpeed(state.purchases)
+                const baseSpeed = getBaseSpeed(state.purchases)
+                // Old saves may contain a speed from the additive engine
+                // formula. Never let the loaded speed fall below the new base.
+                speedRef.current = Math.max(state.speedKmh, baseSpeed)
+                boostActiveRef.current = speedRef.current > baseSpeed
                 arrivalSavedRef.current = state.distanceKm >= ROUTE_DISTANCE_KM
                 purchasesRef.current = state.purchases
                 setDistanceKm(state.distanceKm)
-                setSpeedKmh(state.speedKmh)
+                setSpeedKmh(speedRef.current)
                 setPurchases(state.purchases)
                 coinsRef.current = state.coins
                 previousCoinsRef.current = state.coins

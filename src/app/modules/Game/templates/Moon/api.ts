@@ -3,6 +3,7 @@ import { request } from 'utils/request'
 
 import { getLastReachedDestinationIndex } from './destinations'
 import {
+    engineSpeedMultiplier,
     INITIAL_PURCHASES,
     INITIAL_SPEED_KMH,
     KM_PER_COIN,
@@ -50,7 +51,7 @@ export function advanceState(state: FlightState, now: number): FlightState {
     const seconds =
         Math.min(realSeconds, offlineProgressSeconds(state.purchases.offline)) *
         timeSpeedMultiplier(state.purchases.time)
-    const baseSpeed = INITIAL_SPEED_KMH * (1 + state.purchases.engine)
+    const baseSpeed = INITIAL_SPEED_KMH * engineSpeedMultiplier(state.purchases.engine)
     const extra = Math.max(0, state.speedKmh - baseSpeed)
     const decay = Math.exp(-BOOST_DECAY_PER_SECOND * seconds)
     const distanceKm = Math.min(

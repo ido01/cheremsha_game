@@ -43,10 +43,10 @@ test('background flight uses engine and income upgrades', () => {
     const state = flight()
     state.purchases.engine = 1
     state.purchases.income = 2
-    state.speedKmh = 600
+    state.speedKmh = 450
     const next = advanceState(state, state.savedAt + 3600000)
-    expect(next.distanceKm).toBe(600)
-    expect(next.incomeDistance).toBe(1800)
+    expect(next.distanceKm).toBe(450)
+    expect(next.incomeDistance).toBe(1350)
 })
 
 test('arrival clamps distance and earnings, stopping the rocket', () => {

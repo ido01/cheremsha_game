@@ -1,5 +1,5 @@
 import { INITIAL_PURCHASES, ROUTE_DISTANCE_KM } from '../economy'
-import { advanceFlightStep } from './flight'
+import { advanceFlightStep, getBaseSpeed } from './flight'
 
 const baseFlight = () => ({
     distanceKm: 0,
@@ -8,6 +8,22 @@ const baseFlight = () => ({
     speedKmh: 300,
     purchases: { ...INITIAL_PURCHASES },
     realSeconds: 3600,
+})
+
+test('each engine level multiplies the base speed by 1.5', () => {
+    const purchases = { ...INITIAL_PURCHASES, engine: 2 }
+    expect(getBaseSpeed(purchases)).toBe(675)
+})
+
+test('stale stored speed is raised to the multiplicative engine base', () => {
+    const state = {
+        ...baseFlight(),
+        speedKmh: 300,
+        purchases: { ...INITIAL_PURCHASES, engine: 1 },
+    }
+    const next = advanceFlightStep(state)
+    expect(next.distanceKm).toBe(450)
+    expect(next.speedKmh).toBe(450)
 })
 
 test('base flight advances distance, visual distance and income together', () => {

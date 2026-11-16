@@ -1,5 +1,6 @@
 import type { Purchases, Upgrade } from '../economy'
 import {
+    engineSpeedMultiplier,
     getTotalUpgradeLevel,
     INITIAL_SPEED_KMH,
     offlineProgressSeconds,
@@ -19,7 +20,9 @@ export const UPGRADE_TITLES: Record<Upgrade, string> = {
 export function upgradeEffectHint(kind: Upgrade, level: number): string {
     switch (kind) {
         case 'engine':
-            return `Скорость полёта ${Math.round(INITIAL_SPEED_KMH * (1 + level)).toLocaleString('ru-RU')} км/ч`
+            return `Скорость полёта ×${engineSpeedMultiplier(level).toFixed(2)} (${Math.round(
+                INITIAL_SPEED_KMH * engineSpeedMultiplier(level)
+            ).toLocaleString('ru-RU')} км/ч)`
         case 'scroll':
             return `Множитель скролла ×${(1 + level).toLocaleString('ru-RU')}`
         case 'income':

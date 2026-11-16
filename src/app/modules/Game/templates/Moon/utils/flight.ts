@@ -1,9 +1,9 @@
 import type { Purchases } from '../economy'
-import { INITIAL_SPEED_KMH, ROUTE_DISTANCE_KM, timeSpeedMultiplier } from '../economy'
+import { engineSpeedMultiplier, INITIAL_SPEED_KMH, ROUTE_DISTANCE_KM, timeSpeedMultiplier } from '../economy'
 
 export const BOOST_DECAY_PER_SECOND = 1.5
 
-export const getBaseSpeed = (purchases: Purchases) => INITIAL_SPEED_KMH * (1 + purchases.engine)
+export const getBaseSpeed = (purchases: Purchases) => INITIAL_SPEED_KMH * engineSpeedMultiplier(purchases.engine)
 
 export interface FlightStepInput {
     distanceKm: number
@@ -30,7 +30,7 @@ export function advanceFlightStep(input: FlightStepInput): FlightStepResult {
     const timeMultiplier = timeSpeedMultiplier(purchases.time)
     const seconds = realSeconds * timeMultiplier
     const baseSpeed = getBaseSpeed(purchases)
-    const extraSpeed = speedKmh - baseSpeed
+    const extraSpeed = Math.max(0, speedKmh - baseSpeed)
     const decay = Math.exp(-BOOST_DECAY_PER_SECOND * seconds)
     const nextDistance = Math.min(
         ROUTE_DISTANCE_KM,
