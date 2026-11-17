@@ -3,7 +3,8 @@ import { Box, Dialog, DialogContent, DialogTitle, IconButton, Typography } from 
 import React from 'react'
 
 import type { Purchases, Upgrade } from '../economy'
-import { getTotalUpgradeLevel, UPGRADE_KINDS, upgradePrice } from '../economy'
+import { getTotalUpgradeLevel, upgradePrice } from '../economy'
+import { SHOP_UPGRADE_KINDS } from '../utils/shop'
 import { CoinBalance } from './CoinBalance'
 import { UpgradeCard } from './UpgradeCard'
 
@@ -44,7 +45,7 @@ export const ShopDialog: React.FC<ShopDialogProps> = ({ open, coins, coinPopKey,
                     <CoinBalance coins={coins} coinPopKey={coinPopKey} color="#df813c" sx={{ zIndex: 1 }} />
                 </Box>
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 2 }}>
-                    {UPGRADE_KINDS.map((kind) => (
+                    {SHOP_UPGRADE_KINDS.map((kind) => (
                         <UpgradeCard
                             key={kind}
                             kind={kind}

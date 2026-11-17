@@ -1,10 +1,10 @@
 import EmojiEventsIcon from '@mui/icons-material/EmojiEvents'
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material'
+import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material'
 import React from 'react'
 
 import { moonAsset } from '../utils/assets'
 import type { MoonGoalCelebration } from '../utils/progress'
-import { getNextDestination } from '../utils/progress'
+import { getGoalIndex, getNextDestination } from '../utils/progress'
 
 interface GoalReachedDialogProps {
     celebration: MoonGoalCelebration | null
@@ -15,6 +15,7 @@ export const GoalReachedDialog: React.FC<GoalReachedDialogProps> = ({ celebratio
     const destination = celebration?.destination ?? null
     const nextDestination = destination ? getNextDestination(destination) : null
     const isFinal = destination !== null && nextDestination === null
+    const isMoon = destination !== null && getGoalIndex(destination) === 0
 
     return (
         <Dialog open={celebration !== null} onClose={onContinue} fullWidth maxWidth="xs">
@@ -66,6 +67,12 @@ export const GoalReachedDialog: React.FC<GoalReachedDialogProps> = ({ celebratio
                         <Typography variant="body3" sx={{ mt: 2 }}>
                             {`Поздравляем! Вы достигли цели «${destination.name}».`}
                         </Typography>
+                        {isMoon && (
+                            <Alert severity="warning" sx={{ mt: 2 }}>
+                                Обратите внимание: начиная с Луны скорость отображается в км/с, а не в км/ч — так
+                                удобнее на межпланетных расстояниях.
+                            </Alert>
+                        )}
                         {celebration.reachedInBackground && (
                             <Typography variant="body3" sx={{ mt: 1 }}>
                                 Цель была достигнута, пока вас не было: автопилот справился с полётом.

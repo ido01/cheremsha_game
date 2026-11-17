@@ -18,6 +18,7 @@ export const DESTINATIONS = stops.map((stop) => {
     return { ...stop, distanceKm: totalKm }
 })
 export const ROUTE_DISTANCE_KM = totalKm
+export const MOON_DISTANCE_KM = DESTINATIONS[0].distanceKm
 export type MoonDestination = typeof DESTINATIONS[number]
 export const getDestination = (distanceKm: number) =>
     DESTINATIONS.find((stop) => stop.distanceKm > distanceKm) || DESTINATIONS[DESTINATIONS.length - 1]

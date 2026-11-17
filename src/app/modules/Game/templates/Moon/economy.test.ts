@@ -1,5 +1,6 @@
 import { DESTINATIONS, getDestination, ROUTE_DISTANCE_KM } from './destinations'
 import { getTotalUpgradeLevel, INITIAL_PURCHASES, UPGRADE_KINDS, UPGRADE_PRICE_GROWTH, upgradePrice } from './economy'
+import { SHOP_UPGRADE_KINDS } from './utils/shop'
 
 test('all shop items share a price based on the total level', () => {
     const purchases = { ...INITIAL_PURCHASES }
@@ -14,6 +15,14 @@ test('all shop items share a price based on the total level', () => {
     })
 })
 
+test('shared price is rounded down to a whole coin', () => {
+    expect(upgradePrice(1)).toBe(1)
+    expect(upgradePrice(4)).toBe(1)
+    expect(upgradePrice(5)).toBe(2)
+    expect(upgradePrice(6)).toBe(2)
+    expect(upgradePrice(10)).toBe(5)
+})
+
 test('shared prices stay integral and grow slower than per-item doubling', () => {
     expect(UPGRADE_PRICE_GROWTH).toBeGreaterThan(1)
     expect(UPGRADE_PRICE_GROWTH).toBeLessThan(2)
@@ -23,6 +32,12 @@ test('shared prices stay integral and grow slower than per-item doubling', () =>
         expect(upgradePrice(totalLevel)).toBeLessThan(2 ** totalLevel)
     }
     expect(upgradePrice(20)).toBeGreaterThan(upgradePrice(10))
+})
+
+test('time upgrade is hidden from the shop but kept in the economy', () => {
+    expect(SHOP_UPGRADE_KINDS).not.toContain('time')
+    expect(UPGRADE_KINDS).toContain('time')
+    expect(INITIAL_PURCHASES.time).toBe(0)
 })
 
 test('destinations use cumulative distances and advance at each milestone', () => {

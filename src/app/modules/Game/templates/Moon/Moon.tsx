@@ -99,7 +99,7 @@ export const Moon: React.FC = () => {
                 >
                     <CoinBalance coins={game.coins} coinPopKey={game.coinPopKey} gap="8px" color="#e79b49" compact />
                 </Box>
-                <SpeedIndicator speedKmh={game.speedKmh} />
+                <SpeedIndicator speedKmh={game.speedKmh} distanceKm={game.distanceKm} />
                 <ShopButton
                     distanceKm={game.distanceKm}
                     coins={game.coins}

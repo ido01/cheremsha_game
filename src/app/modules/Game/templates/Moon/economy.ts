@@ -27,9 +27,9 @@ export const INITIAL_PURCHASES: Purchases = {
 /** Sum of all shop levels; also the exponent of the shared price. */
 export const getTotalUpgradeLevel = (purchases: Purchases): number =>
     UPGRADE_KINDS.reduce((total, kind) => total + purchases[kind], 0)
-// The shop shows the same next price for every item. Round up to whole coins.
+// The shop shows the same next price for every item. Round down to whole coins.
 export const upgradePrice = (totalLevel: number) =>
-    Math.ceil(INITIAL_UPGRADE_PRICE * UPGRADE_PRICE_GROWTH ** Math.max(0, totalLevel))
+    Math.floor(INITIAL_UPGRADE_PRICE * UPGRADE_PRICE_GROWTH ** Math.max(0, totalLevel))
 // Each engine level multiplies the base speed by 1.5.
 export const engineSpeedMultiplier = (level: number) => ENGINE_SPEED_GROWTH ** level
 // Each level speeds up the game clock by 10%: distance, income and boost decay

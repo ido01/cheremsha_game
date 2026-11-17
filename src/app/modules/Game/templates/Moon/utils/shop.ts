@@ -6,8 +6,12 @@ import {
     offlineProgressSeconds,
     ROUTE_DISTANCE_KM,
     timeSpeedMultiplier,
+    UPGRADE_KINDS,
     upgradePrice,
 } from '../economy'
+
+// `time` stays in the economy and API, but is temporarily hidden from the shop.
+export const SHOP_UPGRADE_KINDS: Upgrade[] = UPGRADE_KINDS.filter((kind) => kind !== 'time')
 
 export const UPGRADE_TITLES: Record<Upgrade, string> = {
     engine: 'Скорость полёта',
