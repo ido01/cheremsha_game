@@ -17,7 +17,6 @@ import type { MoonGoalCelebration } from '../utils/progress'
 import { getGoalIndex, getReachedGoals, getUncelebratedGoals } from '../utils/progress'
 import type { AnimationControl } from './useMoonCanvas'
 
-const BOOST_SPEED_KMH = 900000
 const PERIODIC_SAVE_INTERVAL_MS = 30000
 const MAX_SAVE_FAILURES = 10
 
@@ -153,10 +152,7 @@ export function useMoonGame() {
         (scrollPixels = 100) => {
             advanceFlight(performance.now())
             if (!runningRef.current || goalPauseRef.current || distanceRef.current >= ROUTE_DISTANCE_KM) return
-            speedRef.current = Math.min(
-                BOOST_SPEED_KMH,
-                speedRef.current + scrollPixels * SCROLL_SPEED_GAIN * (1 + purchasesRef.current.scroll)
-            )
+            speedRef.current += scrollPixels * SCROLL_SPEED_GAIN * (1 + purchasesRef.current.scroll)
             boostActiveRef.current = true
             if (boostSaveTimerRef.current !== null) clearTimeout(boostSaveTimerRef.current)
             boostSaveTimerRef.current = setTimeout(() => {

@@ -19,11 +19,11 @@ export const GoalReachedDialog: React.FC<GoalReachedDialogProps> = ({ celebratio
 
     return (
         <Dialog open={celebration !== null} onClose={onContinue} fullWidth maxWidth="xs">
-            <DialogTitle>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <EmojiEventsIcon color="warning" />
-                    <Typography variant="h4">Цель достигнута!</Typography>
-                </Box>
+            <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <EmojiEventsIcon color="warning" />
+                <Typography variant="h4" component="span">
+                    Цель достигнута!
+                </Typography>
             </DialogTitle>
             <DialogContent>
                 {destination && celebration && (

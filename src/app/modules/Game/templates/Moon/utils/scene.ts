@@ -1,8 +1,8 @@
 import { DESTINATIONS } from '../destinations'
-import { INITIAL_SPEED_KMH } from '../economy'
 import { moonAsset } from './assets'
 
 const VISUAL_SCALE = 120
+const STAR_SPEED_FACTOR = 0.001
 export const MOON_SKY_TOP_COLOR = '#030716'
 export const BOOST_FIRE_FULL_SPEED_KMH = 90000
 const BOOST_FIRE_EXTENSION_PX = 34
@@ -105,7 +105,10 @@ export function drawScene(
     context.fillStyle = gradient
     context.fillRect(0, 0, width, height)
 
-    const starOffset = (distanceKm / INITIAL_SPEED_KMH) * 3600 * 62.5
+    // Stars read as distant space: their on-screen speed is the current flight
+    // speed multiplied by STAR_SPEED_FACTOR. Since distanceKm integrates speed,
+    // the accumulated offset is distanceKm * 3600 seconds/h * factor.
+    const starOffset = distanceKm * 3600 * STAR_SPEED_FACTOR
     for (let index = 0; index < stars.length; index += 1) {
         const star = stars[index]
         const y = (star.baseY + starOffset * star.speed) % height
@@ -117,9 +120,12 @@ export function drawScene(
 
     const pixelsPerKm = (height * 0.85 * VISUAL_SCALE) / 384_400
     const sceneOffset = distanceKm * pixelsPerKm
-    const earthY = height - 70 + sceneOffset
     const earthRadius = Math.min(height * 0.22, 92)
     const centerX = width / 2
+    // The rocket rests at height - 96 with its lowest vertex 18px below center.
+    // Place Earth so that vertex touches the planet surface at the start.
+    const rocketRestY = Math.max(48, height - 96)
+    const earthY = rocketRestY + 18 + earthRadius + sceneOffset
 
     context.strokeStyle = 'rgba(159, 190, 255, 0.4)'
     context.setLineDash([6, 8])

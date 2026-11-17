@@ -14,9 +14,7 @@ interface WelcomeDialogProps {
 
 export const WelcomeDialog: React.FC<WelcomeDialogProps> = ({ welcome, error, coinPopKey, onContinue, onReload }) => (
     <Dialog open={welcome !== null || Boolean(error)}>
-        <DialogTitle>
-            <Typography variant="h4">{error ? 'Упс!' : welcome?.state.started ? 'С возвращением!' : 'Moon'}</Typography>
-        </DialogTitle>
+        <DialogTitle variant="h4">{error ? 'Упс!' : welcome?.state.started ? 'С возвращением!' : 'Moon'}</DialogTitle>
         <DialogContent>
             {error ? (
                 <>
