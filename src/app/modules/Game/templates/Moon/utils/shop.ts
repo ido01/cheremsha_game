@@ -2,16 +2,18 @@ import type { Purchases, Upgrade } from '../economy'
 import {
     engineSpeedMultiplier,
     getTotalUpgradeLevel,
-    INITIAL_SPEED_KMH,
+    INITIAL_PURCHASES,
     offlineProgressSeconds,
     ROUTE_DISTANCE_KM,
     timeSpeedMultiplier,
     UPGRADE_KINDS,
     upgradePrice,
 } from '../economy'
+import { getBaseSpeed } from './flight'
 
-// `time` stays in the economy and API, but is temporarily hidden from the shop.
-export const SHOP_UPGRADE_KINDS: Upgrade[] = UPGRADE_KINDS.filter((kind) => kind !== 'time')
+// Some upgrades stay in the economy and API, but are not offered in the shop.
+const HIDDEN_SHOP_UPGRADES: Upgrade[] = ['income', 'time']
+export const SHOP_UPGRADE_KINDS: Upgrade[] = UPGRADE_KINDS.filter((kind) => !HIDDEN_SHOP_UPGRADES.includes(kind))
 
 export const UPGRADE_TITLES: Record<Upgrade, string> = {
     engine: 'Скорость полёта',
@@ -23,10 +25,12 @@ export const UPGRADE_TITLES: Record<Upgrade, string> = {
 
 export function upgradeEffectHint(kind: Upgrade, level: number): string {
     switch (kind) {
-        case 'engine':
-            return `Скорость полёта ×${engineSpeedMultiplier(level).toFixed(2)} (${Math.round(
-                INITIAL_SPEED_KMH * engineSpeedMultiplier(level)
-            ).toLocaleString('ru-RU')} км/ч)`
+        case 'engine': {
+            const speedKmh = getBaseSpeed({ ...INITIAL_PURCHASES, engine: level })
+            return `Скорость полёта ×${engineSpeedMultiplier(level).toFixed(2)} (${Math.round(speedKmh).toLocaleString(
+                'ru-RU'
+            )} км/ч)`
+        }
         case 'scroll':
             return `Множитель скролла ×${(1 + level).toLocaleString('ru-RU')}`
         case 'income':

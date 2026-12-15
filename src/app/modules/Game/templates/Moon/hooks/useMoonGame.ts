@@ -5,6 +5,7 @@ import { moonApi } from '../api'
 import type { MoonDestination } from '../destinations'
 import type { Upgrade } from '../economy'
 import {
+    clampSpeedKmh,
     getTotalUpgradeLevel,
     INITIAL_PURCHASES,
     INITIAL_SPEED_KMH,
@@ -152,7 +153,9 @@ export function useMoonGame() {
         (scrollPixels = 100) => {
             advanceFlight(performance.now())
             if (!runningRef.current || goalPauseRef.current || distanceRef.current >= ROUTE_DISTANCE_KM) return
-            speedRef.current += scrollPixels * SCROLL_SPEED_GAIN * (1 + purchasesRef.current.scroll)
+            speedRef.current = clampSpeedKmh(
+                speedRef.current + scrollPixels * SCROLL_SPEED_GAIN * (1 + purchasesRef.current.scroll)
+            )
             boostActiveRef.current = true
             if (boostSaveTimerRef.current !== null) clearTimeout(boostSaveTimerRef.current)
             boostSaveTimerRef.current = setTimeout(() => {
@@ -213,7 +216,7 @@ export function useMoonGame() {
                 const baseSpeed = getBaseSpeed(state.purchases)
                 // Old saves may contain a speed from the additive engine
                 // formula. Never let the loaded speed fall below the new base.
-                speedRef.current = Math.max(state.speedKmh, baseSpeed)
+                speedRef.current = clampSpeedKmh(Math.max(state.speedKmh, baseSpeed))
                 boostActiveRef.current = speedRef.current > baseSpeed
                 arrivalSavedRef.current = state.distanceKm >= ROUTE_DISTANCE_KM
                 purchasesRef.current = state.purchases

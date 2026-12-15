@@ -34,9 +34,12 @@ test('shared prices stay integral and grow slower than per-item doubling', () =>
     expect(upgradePrice(20)).toBeGreaterThan(upgradePrice(10))
 })
 
-test('time upgrade is hidden from the shop but kept in the economy', () => {
+test('income and time upgrades are hidden from the shop but kept in the economy', () => {
+    expect(SHOP_UPGRADE_KINDS).not.toContain('income')
     expect(SHOP_UPGRADE_KINDS).not.toContain('time')
+    expect(UPGRADE_KINDS).toContain('income')
     expect(UPGRADE_KINDS).toContain('time')
+    expect(INITIAL_PURCHASES.income).toBe(0)
     expect(INITIAL_PURCHASES.time).toBe(0)
 })
 

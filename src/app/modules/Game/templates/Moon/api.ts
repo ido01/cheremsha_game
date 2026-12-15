@@ -3,16 +3,15 @@ import { request } from 'utils/request'
 
 import { getLastReachedDestinationIndex } from './destinations'
 import {
-    engineSpeedMultiplier,
+    clampSpeedKmh,
     INITIAL_PURCHASES,
-    INITIAL_SPEED_KMH,
     KM_PER_COIN,
     offlineProgressSeconds,
     ROUTE_DISTANCE_KM,
     timeSpeedMultiplier,
     UPGRADE_KINDS,
 } from './economy'
-import { BOOST_DECAY_PER_SECOND } from './utils/flight'
+import { BOOST_DECAY_PER_SECOND, getBaseSpeed } from './utils/flight'
 
 export interface FlightState {
     distanceKm: number
@@ -51,8 +50,8 @@ export function advanceState(state: FlightState, now: number): FlightState {
     const seconds =
         Math.min(realSeconds, offlineProgressSeconds(state.purchases.offline)) *
         timeSpeedMultiplier(state.purchases.time)
-    const baseSpeed = INITIAL_SPEED_KMH * engineSpeedMultiplier(state.purchases.engine)
-    const extra = Math.max(0, state.speedKmh - baseSpeed)
+    const baseSpeed = getBaseSpeed(state.purchases)
+    const extra = Math.max(0, clampSpeedKmh(state.speedKmh) - baseSpeed)
     const decay = Math.exp(-BOOST_DECAY_PER_SECOND * seconds)
     const distanceKm = Math.min(
         ROUTE_DISTANCE_KM,
@@ -67,7 +66,7 @@ export function advanceState(state: FlightState, now: number): FlightState {
         incomeDistance,
         totalEarnedCoins,
         coins: totalEarnedCoins - state.spentCoins,
-        speedKmh: distanceKm >= ROUTE_DISTANCE_KM ? 0 : baseSpeed + extra * decay,
+        speedKmh: distanceKm >= ROUTE_DISTANCE_KM ? 0 : clampSpeedKmh(baseSpeed + extra * decay),
         savedAt: Math.max(now, state.savedAt),
     }
 }
@@ -147,7 +146,7 @@ function parseResponse(response: ApiResponse): FlightResponse {
             : 0
     const state: FlightState = {
         distanceKm: data.distanceKm,
-        speedKmh: data.speedKmh,
+        speedKmh: clampSpeedKmh(data.speedKmh),
         coins: data.coins,
         totalEarnedCoins: data.totalEarnedCoins,
         spentCoins: data.spentCoins,

@@ -9,8 +9,8 @@ const palette: Palette = {
         ...defaultTheme.palette.primary,
         contrastText: '#FFFFFF',
         main: '#6261a3',
-        dark: '',
-        light: '',
+        dark: '#444372',
+        light: '#8180b5',
     },
     secondary: {
         ...defaultTheme.palette.secondary,
@@ -27,8 +27,8 @@ const palette: Palette = {
     },
     text: {
         primary: '#000000',
-        secondary: '',
-        disabled: '',
+        secondary: 'rgba(0, 0, 0, 0.6)',
+        disabled: 'rgba(0, 0, 0, 0.38)',
     },
     error: {
         ...defaultTheme.palette.error,

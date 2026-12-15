@@ -2,7 +2,7 @@ import { request } from 'utils/request'
 
 import { advanceState, FlightState, moonApi } from './api'
 import { DESTINATIONS } from './destinations'
-import { INITIAL_PURCHASES, ROUTE_DISTANCE_KM } from './economy'
+import { INITIAL_PURCHASES, ROUTE_DISTANCE_KM, SPEED_OF_LIGHT_KMH } from './economy'
 
 jest.mock('utils/request', () => ({ request: jest.fn() }))
 
@@ -43,10 +43,10 @@ test('background flight uses engine and income upgrades', () => {
     const state = flight()
     state.purchases.engine = 1
     state.purchases.income = 2
-    state.speedKmh = 450
+    state.speedKmh = 360
     const next = advanceState(state, state.savedAt + 3600000)
-    expect(next.distanceKm).toBe(450)
-    expect(next.incomeDistance).toBe(1350)
+    expect(next.distanceKm).toBe(360)
+    expect(next.incomeDistance).toBe(1080)
 })
 
 test('arrival clamps distance and earnings, stopping the rocket', () => {
@@ -235,4 +235,12 @@ test('PUT continues with the latest snapshot after a failed save', async () => {
 
     expect(request).toHaveBeenCalledTimes(2)
     expect((request as jest.Mock).mock.calls[1][1].data.distanceKm).toBe(2)
+})
+
+test('background flight speed is capped at the speed of light', () => {
+    const state = flight()
+    state.purchases.engine = 500
+    state.speedKmh = SPEED_OF_LIGHT_KMH * 2
+    const next = advanceState(state, state.savedAt + 1000)
+    expect(next.speedKmh).toBe(SPEED_OF_LIGHT_KMH)
 })

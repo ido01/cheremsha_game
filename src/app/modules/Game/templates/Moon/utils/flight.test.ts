@@ -1,4 +1,4 @@
-import { INITIAL_PURCHASES, ROUTE_DISTANCE_KM } from '../economy'
+import { INITIAL_PURCHASES, ROUTE_DISTANCE_KM, SPEED_OF_LIGHT_KMH } from '../economy'
 import { advanceFlightStep, getBaseSpeed } from './flight'
 
 const baseFlight = () => ({
@@ -10,9 +10,9 @@ const baseFlight = () => ({
     realSeconds: 3600,
 })
 
-test('each engine level multiplies the base speed by 1.5', () => {
+test('each engine level multiplies the base speed by 1.2', () => {
     const purchases = { ...INITIAL_PURCHASES, engine: 2 }
-    expect(getBaseSpeed(purchases)).toBe(675)
+    expect(getBaseSpeed(purchases)).toBeCloseTo(432)
 })
 
 test('stale stored speed is raised to the multiplicative engine base', () => {
@@ -22,8 +22,8 @@ test('stale stored speed is raised to the multiplicative engine base', () => {
         purchases: { ...INITIAL_PURCHASES, engine: 1 },
     }
     const next = advanceFlightStep(state)
-    expect(next.distanceKm).toBe(450)
-    expect(next.speedKmh).toBe(450)
+    expect(next.distanceKm).toBe(360)
+    expect(next.speedKmh).toBe(360)
 })
 
 test('base flight advances distance, visual distance and income together', () => {
@@ -50,4 +50,17 @@ test('arrival clamps progress and stops the rocket', () => {
     expect(next.distanceKm).toBe(ROUTE_DISTANCE_KM)
     expect(next.visualDistanceKm).toBe(state.visualDistanceKm + 10)
     expect(next.speedKmh).toBe(0)
+})
+
+test('speed is capped at the speed of light', () => {
+    const purchases = { ...INITIAL_PURCHASES, engine: 500 }
+    expect(getBaseSpeed(purchases)).toBe(SPEED_OF_LIGHT_KMH)
+
+    const next = advanceFlightStep({
+        ...baseFlight(),
+        speedKmh: SPEED_OF_LIGHT_KMH * 2,
+        purchases,
+        realSeconds: 1,
+    })
+    expect(next.speedKmh).toBe(SPEED_OF_LIGHT_KMH)
 })
