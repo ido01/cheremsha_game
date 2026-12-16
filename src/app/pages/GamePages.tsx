@@ -1,4 +1,5 @@
 import { DoWhite } from 'app/modules/Game/templates/DoWhite'
+import { Emoji } from 'app/modules/Game/templates/Emoji'
 import { Escape } from 'app/modules/Game/templates/Escape'
 import { FindColor } from 'app/modules/Game/templates/FindColor'
 import { Game2048 } from 'app/modules/Game/templates/Game2048'
@@ -21,6 +22,7 @@ export const GamePage: React.FC = () => (
             <Route path={'/space'} element={<Space />} />
             <Route path={'/escape'} element={<Escape />} />
             <Route path={'/key'} element={<Key />} />
+            <Route path={'/emoji'} element={<Emoji />} />
             <Route path={'/moon'} element={<Moon />} />
             <Route path={'/'} element={<GameList />} />
             <Route path={'/*'} element={<MainPage />} />

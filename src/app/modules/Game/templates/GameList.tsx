@@ -1,6 +1,7 @@
 import {
     BorderStyle as BorderStyleIcon,
     Cookie as CookieIcon,
+    EmojiEmotions as EmojiEmotionsIcon,
     Key as KeyIcon,
     Rocket as RocketIcon,
     SportsEsports as SportsEsportsIcon,
@@ -28,6 +29,11 @@ export const GameList: React.FC = () => {
             icon: <KeyIcon fontSize="large" />,
             title: 'Взлом',
             path: '/game/key',
+        },
+        {
+            icon: <EmojiEmotionsIcon fontSize="large" />,
+            title: 'Emoji',
+            path: '/game/emoji',
         },
         {
             icon: <BorderStyleIcon fontSize="large" />,
