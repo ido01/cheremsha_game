@@ -15,10 +15,11 @@ import React, { useState } from 'react'
 import { EGameState } from 'types/IGame'
 
 interface MenuProps {
+    best: number | null
     onChangeState: (state: EGameState) => void
 }
 
-export const Menu: React.FC<MenuProps> = ({ onChangeState }) => {
+export const Menu: React.FC<MenuProps> = ({ best, onChangeState }) => {
     const [activeStep, setActiveStep] = useState(0)
     const [openHelp, setOpenHelp] = useState<boolean>(false)
 
@@ -33,6 +34,11 @@ export const Menu: React.FC<MenuProps> = ({ onChangeState }) => {
     const handleRules = () => {
         setActiveStep(0)
         setOpenHelp(true)
+    }
+
+    const handlePlay = () => {
+        setOpenHelp(false)
+        onChangeState(EGameState.GAME)
     }
 
     return (
@@ -58,6 +64,9 @@ export const Menu: React.FC<MenuProps> = ({ onChangeState }) => {
                     }}
                 >
                     Emoji
+                </Typography>
+                <Typography color="#546E7A" fontWeight={500}>
+                    Лучший результат: {best ?? '—'}
                 </Typography>
                 <Button
                     fullWidth
@@ -108,9 +117,16 @@ export const Menu: React.FC<MenuProps> = ({ onChangeState }) => {
                 <DialogContent>
                     <Stepper activeStep={activeStep} orientation="vertical">
                         <Step key={0}>
-                            <StepLabel>Шаг 1</StepLabel>
+                            <StepLabel>Раунд</StepLabel>
                             <StepContent>
-                                <Typography>Игра Emoji находится в разработке.</Typography>
+                                <Typography sx={{ mb: 1 }}>
+                                    На экране появится эмодзи, скрытый под пиксельной мозаикой.
+                                </Typography>
+                                <Typography sx={{ mb: 1 }}>
+                                    Сначала виден только один средний цвет. Затем картинка постепенно раскрывается
+                                    сеткой 2×2, 3×3, 4×4 и так далее.
+                                </Typography>
+                                <Typography>Угадайте эмодзи, пока не закончилось время раунда.</Typography>
 
                                 <Box sx={{ mb: 2 }}>
                                     <div>
@@ -126,18 +142,50 @@ export const Menu: React.FC<MenuProps> = ({ onChangeState }) => {
                         </Step>
 
                         <Step key={1}>
-                            <StepLabel>Шаг 2</StepLabel>
+                            <StepLabel>Ответы и очки</StepLabel>
                             <StepContent>
-                                <Typography>Правила игры появятся позже.</Typography>
-                                <Typography>Удачи!</Typography>
+                                <Typography sx={{ mb: 1 }}>
+                                    Под картинкой будет четыре варианта ответа. Выберите эмодзи, который изображён на
+                                    экране.
+                                </Typography>
+                                <Typography sx={{ mb: 1 }}>
+                                    Чем раньше вы угадаете эмодзи, тем больше очков получите: на первом этапе —
+                                    максимум, на полностью открытой сетке — 1 очко.
+                                </Typography>
+                                <Typography>
+                                    Правильный ответ запускает новый раунд. Неправильный ответ или окончание времени
+                                    завершают игру.
+                                </Typography>
 
                                 <Box sx={{ mb: 2 }}>
                                     <div>
-                                        <Button
-                                            variant="contained"
-                                            onClick={() => setOpenHelp(false)}
-                                            sx={{ mt: 1, mr: 1 }}
-                                        >
+                                        <Button variant="contained" onClick={handleNext} sx={{ mt: 1, mr: 1 }}>
+                                            Далее
+                                        </Button>
+                                        <Button onClick={handleBack} sx={{ mt: 1, mr: 1 }}>
+                                            Назад
+                                        </Button>
+                                    </div>
+                                </Box>
+                            </StepContent>
+                        </Step>
+
+                        <Step key={2}>
+                            <StepLabel>Сложность и рекорд</StepLabel>
+                            <StepContent>
+                                <Typography sx={{ mb: 1 }}>
+                                    После каждого правильного ответа раунды становятся быстрее: сокращается время
+                                    раскрытия картинки и финальная пауза.
+                                </Typography>
+                                <Typography sx={{ mb: 1 }}>
+                                    Очки за все угаданные эмодзи суммируются. Лучший результат сохраняется и
+                                    отображается в меню и на игровом экране.
+                                </Typography>
+                                <Typography>Игра продолжается до первой ошибки или окончания времени.</Typography>
+
+                                <Box sx={{ mb: 2 }}>
+                                    <div>
+                                        <Button variant="contained" onClick={handlePlay} sx={{ mt: 1, mr: 1 }}>
                                             Играть
                                         </Button>
                                         <Button onClick={handleBack} sx={{ mt: 1, mr: 1 }}>

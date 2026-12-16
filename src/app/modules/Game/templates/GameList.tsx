@@ -21,6 +21,11 @@ export const GameList: React.FC = () => {
 
     const links: ITile[] = [
         {
+            icon: <EmojiEmotionsIcon fontSize="large" />,
+            title: 'Emoji',
+            path: '/game/emoji',
+        },
+        {
             icon: <CookieIcon fontSize="large" />,
             title: 'Moon',
             path: '/game/moon',
@@ -29,11 +34,6 @@ export const GameList: React.FC = () => {
             icon: <KeyIcon fontSize="large" />,
             title: 'Взлом',
             path: '/game/key',
-        },
-        {
-            icon: <EmojiEmotionsIcon fontSize="large" />,
-            title: 'Emoji',
-            path: '/game/emoji',
         },
         {
             icon: <BorderStyleIcon fontSize="large" />,

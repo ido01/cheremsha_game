@@ -10,6 +10,10 @@
 
 # production
 /build
+/broni
+/corp
+/demo
+/list
 
 # misc
 .DS_Store

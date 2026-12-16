@@ -1,3 +1,4 @@
+import { CheckCircleOutline as CheckCircleOutlineIcon, HighlightOff as HighlightOffIcon } from '@mui/icons-material'
 import LogoutIcon from '@mui/icons-material/Logout'
 import TimerOutlinedIcon from '@mui/icons-material/TimerOutlined'
 import {
@@ -6,13 +7,13 @@ import {
     Dialog,
     DialogActions,
     DialogContent,
-    DialogTitle,
     IconButton,
     LinearProgress,
     Typography,
 } from '@mui/material'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { EGameState } from 'types/IGame'
+import { EGameState, IGameResponse } from 'types/IGame'
+import { request } from 'utils/request'
 
 /** 50 популярных эмодзи. Цветовые и skin-tone варианты не дублируются. */
 export const POPULAR_EMOJIS: string[] = [
@@ -75,7 +76,7 @@ const MIN_FULL_EMOJI_VIEW_MS = 500
 const FULL_EMOJI_VIEW_DECREASE_MS = 100
 const INITIAL_ROUND_DURATION_MS = 15_000
 const MIN_REVEAL_STEP_MS = 50
-const REVEAL_STEP_DECREASE_MS = 10
+const REVEAL_STEP_DECREASE_MS = 12
 const TIMER_TICK_MS = 100
 const LOW_TIME_RATIO = 0.3
 const NEXT_ROUND_DELAY_MS = 350
@@ -279,10 +280,12 @@ const createRound = () => {
 }
 
 interface GameProps {
+    best: number | null
     onChangeState: (state: EGameState) => void
+    onBestChange: (best: number) => void
 }
 
-export const Game: React.FC<GameProps> = ({ onChangeState }) => {
+export const Game: React.FC<GameProps> = ({ best, onChangeState, onBestChange }) => {
     const canvasRef = useRef<HTMLCanvasElement>(null)
     const canvasAreaRef = useRef<HTMLDivElement>(null)
     const emojiSourceDataRef = useRef<ImageData | null>(null)
@@ -299,6 +302,7 @@ export const Game: React.FC<GameProps> = ({ onChangeState }) => {
     const [correctOption, setCorrectOption] = useState<string | null>(null)
     const [score, setScore] = useState(0)
     const [completedRounds, setCompletedRounds] = useState(0)
+    const [isNewRecord, setIsNewRecord] = useState(false)
     const [revealStepMs, setRevealStepMs] = useState(INITIAL_REVEAL_STEP_MS)
     const [fullEmojiViewMs, setFullEmojiViewMs] = useState(INITIAL_FULL_EMOJI_VIEW_MS)
     const [timeLeft, setTimeLeft] = useState(() =>
@@ -318,6 +322,7 @@ export const Game: React.FC<GameProps> = ({ onChangeState }) => {
 
         roundLockedRef.current = false
         setIsGameOver(false)
+        setIsNewRecord(false)
         setRevealStepMs(nextRevealStepMs)
         setFullEmojiViewMs(nextFullEmojiViewMs)
         setTimeLeft(getRoundDurationMs(nextRevealStepMs, nextFullEmojiViewMs))
@@ -334,7 +339,19 @@ export const Game: React.FC<GameProps> = ({ onChangeState }) => {
 
         roundLockedRef.current = true
         setIsGameOver(true)
-    }, [])
+        setIsNewRecord(scoreRef.current > (best ?? 0))
+
+        request('games/emoji', {
+            method: 'POST',
+            data: {
+                points: scoreRef.current,
+            },
+        })
+            .then((response: IGameResponse) => {
+                onBestChange(response.data.best)
+            })
+            .catch(() => undefined)
+    }, [best, onBestChange])
 
     useEffect(() => {
         startNewRound()
@@ -520,6 +537,9 @@ export const Game: React.FC<GameProps> = ({ onChangeState }) => {
                     <Typography color="#546E7A" fontWeight={500}>
                         Очки: {score}
                     </Typography>
+                    <Typography color="#546E7A" fontWeight={500}>
+                        Лучший: {best ?? '—'}
+                    </Typography>
                 </Box>
 
                 <IconButton aria-label="Выйти в меню" onClick={goToMenu}>
@@ -535,7 +555,7 @@ export const Game: React.FC<GameProps> = ({ onChangeState }) => {
                     flexDirection: 'column',
                     gap: { xs: 1.5, sm: 2 },
                     px: { xs: 2, md: 2, lg: 4 },
-                    pb: { xs: 1.5, sm: 2 },
+                    pb: { xs: 4, sm: 2 },
                 }}
             >
                 <Box
@@ -675,13 +695,47 @@ export const Game: React.FC<GameProps> = ({ onChangeState }) => {
                 </Box>
             </Box>
 
-            <Dialog open={isGameOver} onClose={goToMenu} fullWidth maxWidth="xs">
-                <DialogTitle>Вы проиграли</DialogTitle>
+            <Dialog open={isGameOver} fullWidth maxWidth="xs">
                 <DialogContent>
-                    <Typography variant="h5" sx={{ fontWeight: 600, mb: 1 }}>
-                        Набрано очков: {score}
+                    <Box
+                        sx={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            textAlign: 'center',
+                            mb: 2,
+                        }}
+                    >
+                        {isNewRecord ? (
+                            <CheckCircleOutlineIcon color="success" sx={{ fontSize: 80, mb: 2 }} />
+                        ) : (
+                            <HighlightOffIcon color="error" sx={{ fontSize: 80, mb: 2 }} />
+                        )}
+
+                        <Typography variant="h5" sx={{ fontWeight: 600 }}>
+                            Набрано очков: {score}
+                        </Typography>
+
+                        <Typography variant="caption" color="text.secondary">
+                            Пройдено этапов: {completedRounds}
+                        </Typography>
+
+                        {isNewRecord ? (
+                            <Typography variant="h6" color="success.main" sx={{ mt: 1, fontWeight: 600 }}>
+                                Вы лучший!
+                            </Typography>
+                        ) : (
+                            <Typography color="text.secondary" sx={{ mt: 1 }}>
+                                Лучший результат: {best ?? '—'}
+                            </Typography>
+                        )}
+                    </Box>
+
+                    <Typography sx={{ textAlign: 'center' }}>
+                        {isNewRecord
+                            ? 'Отличная игра! Вы установили новый рекорд.'
+                            : 'Не получилось побить рекорд, но это не повод сдаваться. Следующая попытка может стать рекордной!'}
                     </Typography>
-                    <Typography color="text.secondary">Пройдено этапов: {completedRounds}</Typography>
                 </DialogContent>
                 <DialogActions
                     sx={{
