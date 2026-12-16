@@ -77,7 +77,7 @@ const INITIAL_ROUND_DURATION_MS = 15_000
 const MIN_REVEAL_STEP_MS = 50
 const REVEAL_STEP_DECREASE_MS = 10
 const TIMER_TICK_MS = 100
-const LOW_TIME_MS = 5_000
+const LOW_TIME_RATIO = 0.3
 const NEXT_ROUND_DELAY_MS = 350
 const EMOJI_REFERENCE_FONT_SIZE = 16
 const MIN_GRID_SIZE = 8
@@ -112,14 +112,17 @@ const INITIAL_REVEAL_STEP_MS = Math.max(
     Math.floor((INITIAL_ROUND_DURATION_MS - INITIAL_FULL_EMOJI_VIEW_MS) / REVEAL_STEP_COUNT)
 )
 
-const getRevealStepMs = (score: number): number =>
-    Math.max(MIN_REVEAL_STEP_MS, INITIAL_REVEAL_STEP_MS - score * REVEAL_STEP_DECREASE_MS)
+const getRevealStepMs = (completedRounds: number): number =>
+    Math.max(MIN_REVEAL_STEP_MS, INITIAL_REVEAL_STEP_MS - completedRounds * REVEAL_STEP_DECREASE_MS)
 
-const getFullEmojiViewMs = (score: number): number =>
-    Math.max(MIN_FULL_EMOJI_VIEW_MS, INITIAL_FULL_EMOJI_VIEW_MS - score * FULL_EMOJI_VIEW_DECREASE_MS)
+const getFullEmojiViewMs = (completedRounds: number): number =>
+    Math.max(MIN_FULL_EMOJI_VIEW_MS, INITIAL_FULL_EMOJI_VIEW_MS - completedRounds * FULL_EMOJI_VIEW_DECREASE_MS)
 
 const getRoundDurationMs = (revealStepMs: number, fullEmojiViewMs: number): number =>
     REVEAL_STEP_COUNT * revealStepMs + fullEmojiViewMs
+
+const getAnswerPoints = (revealGridSize: number): number =>
+    Math.max(1, MAX_GRID_SIZE - Math.min(revealGridSize, MAX_GRID_SIZE) + 1)
 
 const EMOJI_SOURCE_SIZE = Math.max(64, MAX_GRID_SIZE * 8)
 const MIN_SOURCE_COMPONENT_AREA = Math.max(2, Math.round(EMOJI_SOURCE_SIZE / 32))
@@ -287,6 +290,7 @@ export const Game: React.FC<GameProps> = ({ onChangeState }) => {
     const transitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
     const roundLockedRef = useRef(false)
     const scoreRef = useRef(0)
+    const completedRoundsRef = useRef(0)
 
     const [canvasSize, setCanvasSize] = useState(0)
     const [revealGridSize, setRevealGridSize] = useState(1)
@@ -294,6 +298,7 @@ export const Game: React.FC<GameProps> = ({ onChangeState }) => {
     const [options, setOptions] = useState<string[]>([])
     const [correctOption, setCorrectOption] = useState<string | null>(null)
     const [score, setScore] = useState(0)
+    const [completedRounds, setCompletedRounds] = useState(0)
     const [revealStepMs, setRevealStepMs] = useState(INITIAL_REVEAL_STEP_MS)
     const [fullEmojiViewMs, setFullEmojiViewMs] = useState(INITIAL_FULL_EMOJI_VIEW_MS)
     const [timeLeft, setTimeLeft] = useState(() =>
@@ -308,8 +313,8 @@ export const Game: React.FC<GameProps> = ({ onChangeState }) => {
             transitionTimerRef.current = null
         }
 
-        const nextRevealStepMs = getRevealStepMs(scoreRef.current)
-        const nextFullEmojiViewMs = getFullEmojiViewMs(scoreRef.current)
+        const nextRevealStepMs = getRevealStepMs(completedRoundsRef.current)
+        const nextFullEmojiViewMs = getFullEmojiViewMs(completedRoundsRef.current)
 
         roundLockedRef.current = false
         setIsGameOver(false)
@@ -467,15 +472,19 @@ export const Game: React.FC<GameProps> = ({ onChangeState }) => {
         }
 
         roundLockedRef.current = true
-        scoreRef.current += 1
+        scoreRef.current += getAnswerPoints(revealGridSize)
+        completedRoundsRef.current += 1
         setScore(scoreRef.current)
+        setCompletedRounds(completedRoundsRef.current)
         setCorrectOption(answer)
         transitionTimerRef.current = setTimeout(startNewRound, NEXT_ROUND_DELAY_MS)
     }
 
     const restartGame = () => {
         scoreRef.current = 0
+        completedRoundsRef.current = 0
         setScore(0)
+        setCompletedRounds(0)
         startNewRound()
     }
 
@@ -483,7 +492,7 @@ export const Game: React.FC<GameProps> = ({ onChangeState }) => {
 
     const timerProgress = Math.max(0, Math.min(100, (timeLeft / roundDurationMs) * 100))
     const secondsLeft = Math.ceil(timeLeft / 1000)
-    const isLowTime = timeLeft <= LOW_TIME_MS
+    const isLowTime = timeLeft < roundDurationMs * LOW_TIME_RATIO
 
     return (
         <Box
@@ -672,7 +681,7 @@ export const Game: React.FC<GameProps> = ({ onChangeState }) => {
                     <Typography variant="h5" sx={{ fontWeight: 600, mb: 1 }}>
                         Набрано очков: {score}
                     </Typography>
-                    <Typography color="text.secondary">Пройдено этапов: {score}</Typography>
+                    <Typography color="text.secondary">Пройдено этапов: {completedRounds}</Typography>
                 </DialogContent>
                 <DialogActions
                     sx={{
@@ -684,7 +693,7 @@ export const Game: React.FC<GameProps> = ({ onChangeState }) => {
                     }}
                 >
                     <Button fullWidth variant="outlined" color="primary" onClick={goToMenu}>
-                        На стартовый экран
+                        Меню
                     </Button>
                     <Button fullWidth variant="contained" color="success" onClick={restartGame}>
                         Новая игра
